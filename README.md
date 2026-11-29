@@ -13,6 +13,9 @@ A ready-to-use React + Vite starter for building websites powered by [Popcorn CM
 
 ## Quick start
 
+Use Node.js 24 (or Node.js 22.12 or later on the 22.x release line) for
+development and tests.
+
 ```bash
 # Clone this repo
 git clone https://github.com/popcorncms/react-starter.git my-site
