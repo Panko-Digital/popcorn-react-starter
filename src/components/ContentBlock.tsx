@@ -46,6 +46,10 @@
 import { VideoPlayer } from "./VideoPlayer";
 import { EnhancedCollection } from "./EnhancedCollection";
 import { ImageGallery } from "./ImageGallery";
+import { Slideshow } from "./Slideshow";
+import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+import { fetchMediaCollection, fetchPublicForm, submitPublicForm } from "../lib/api";
 import { containsIframe } from "../lib/content-utils";
 import type { CMSBlock, CMSElement, CMSListItem } from "../lib/api";
 
@@ -381,9 +385,17 @@ function ElementList({ el }: { el: CMSElement }) {
 }
 
 function ElementGallery({ el }: { el: CMSElement }) {
+  const collectionId = el.config?.mediaCollectionId;
+  const { data: collection, isLoading, isError } = useQuery({
+    queryKey: ["media-collection", collectionId],
+    queryFn: () => fetchMediaCollection(collectionId),
+    enabled: typeof collectionId === "string" && collectionId.length > 0,
+  });
+  if (isLoading) return <p>Loading images...</p>;
+  if (isError) return <p role="alert">Images could not be loaded. Please try again later.</p>;
   // Media collection images from the API (config.mediaCollection or list items)
   const mc = (el as any).mediaCollection || (el.config as any)?.mediaCollection;
-  const items = mc?.items || [];
+  const items = collection?.items.filter((item) => item.contentType.startsWith("image/")) || mc?.items || [];
 
   // Fallback: if the element has a list with image items, use those
   const listItems = el.list?.items ?? [];
@@ -400,10 +412,16 @@ function ElementGallery({ el }: { el: CMSElement }) {
 
   const galleryImages = imageItems.map((item: any, idx: number) => ({
     id: item.id || item.mediaItemId || `img-${idx}`,
-    src: item.url || item.mediaUrl || "",
+    src: item.publicUrl || item.url || item.mediaUrl || "",
     alt: item.altText || item.originalFilename || item.title || "",
     wide: idx === 0 && imageItems.length > 3,
   }));
+
+  if (el.config?.display === "slideshow") {
+    return <Slideshow slides={galleryImages.map((image: { id: string; src: string; alt: string }) => ({
+      id: image.id, imageUrl: image.src, title: image.alt,
+    }))} />;
+  }
 
   return (
     <div className="w-full">
@@ -414,6 +432,54 @@ function ElementGallery({ el }: { el: CMSElement }) {
       )}
       <ImageGallery images={galleryImages} columns={4} />
     </div>
+  );
+}
+
+function ElementForm({ id }: { id: string }) {
+  const [status, setStatus] = useState<"idle" | "sending" | "success" | "error">("idle");
+  const { data: form, isLoading, isError } = useQuery({
+    queryKey: ["form", id],
+    queryFn: () => fetchPublicForm(id),
+  });
+  if (isLoading) return <p>Loading form...</p>;
+  if (isError || !form) return <p role="alert">The form could not be loaded. Please try again later.</p>;
+
+  const onSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const target = event.currentTarget;
+    setStatus("sending");
+    try {
+      await submitPublicForm(id, Object.fromEntries(new FormData(target).entries()));
+      target.reset();
+      setStatus("success");
+    } catch {
+      setStatus("error");
+    }
+  };
+  return (
+    <form onSubmit={onSubmit} className="w-full space-y-4">
+      {form.fields.map((field) => (
+        <label key={field.id} className="block text-sm font-medium">
+          {field.label}
+          {field.type === "textarea" ? (
+            <textarea name={field.id} required={field.required} placeholder={field.placeholder} className="mt-1 block w-full rounded border p-2" />
+          ) : field.type === "select" ? (
+            <select name={field.id} required={field.required} defaultValue="" className="mt-1 block w-full rounded border p-2">
+              <option value="" disabled>Select an option</option>
+              {field.options?.map((option) => <option key={option} value={option}>{option}</option>)}
+            </select>
+          ) : (
+            <input name={field.id} type={field.type} required={field.required} placeholder={field.placeholder} className="mt-1 block w-full rounded border p-2" />
+          )}
+        </label>
+      ))}
+      <div hidden><label>Leave this field empty<input name={form.honeypotFieldName} tabIndex={-1} autoComplete="off" /></label></div>
+      <button type="submit" disabled={status === "sending"} className="rounded px-5 py-2 bg-[var(--site-primary)] text-white">
+        {status === "sending" ? "Sending..." : form.settings?.submitButtonText || "Send"}
+      </button>
+      {status === "success" && <p role="status">Thank you. Your message has been sent.</p>}
+      {status === "error" && <p role="alert">Your message could not be sent. Please try again.</p>}
+    </form>
   );
 }
 
@@ -500,6 +566,8 @@ export function BlockElement({
       return <ElementList el={el} />;
     case "gallery":
       return <ElementGallery el={el} />;
+    case "form":
+      return el.formId ? <ElementForm id={el.formId} /> : <p role="alert">This form is not configured.</p>;
     case "dynamic-content-reference":
       return <ElementDynamicContent el={el} />;
     // video-background is a full-screen decoration — use VideoBackground instead

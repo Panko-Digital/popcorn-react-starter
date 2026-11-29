@@ -55,6 +55,7 @@ export interface CMSElement {
     mediaUrl?: string;
     /** Caption shown beneath image or video elements */
     caption?: string;
+    formId?: string | null;
     /** Parsed JSON config stored on the element (e.g. { display, columns, overlayOpacity }) */
     config?: Record<string, any>;
     list?: {
@@ -244,6 +245,42 @@ export const fetchFullPage = async (slug: string): Promise<CMSPage> => {
     const json = await response.json();
     return json.data || json;
 };
+
+export interface MediaCollection {
+    items: Array<{ id: string; publicUrl: string; altText?: string | null; originalFilename: string; contentType: string }>;
+}
+
+export interface PublicForm {
+    fields: Array<{ id: string; type: string; label: string; required: boolean; placeholder?: string; options?: string[] }>;
+    settings: { submitButtonText?: string };
+    honeypotFieldName: string;
+}
+
+export async function fetchMediaCollection(id: string): Promise<MediaCollection> {
+    const response = await fetch(`${API_URL}/media-collections/${encodeURIComponent(id)}`, {
+        headers: { 'X-API-Key': API_KEY },
+    });
+    if (!response.ok) throw new Error(`Failed to load media collection: ${response.status}`);
+    const json = await response.json();
+    return json.data;
+}
+
+export async function fetchPublicForm(id: string): Promise<PublicForm> {
+    const response = await fetch(`${API_URL}/forms/${encodeURIComponent(id)}/config`, {
+        headers: { 'X-API-Key': API_KEY },
+    });
+    if (!response.ok) throw new Error(`Failed to load form: ${response.status}`);
+    return response.json();
+}
+
+export async function submitPublicForm(id: string, fields: Record<string, FormDataEntryValue>): Promise<void> {
+    const response = await fetch(`${API_URL}/forms/${encodeURIComponent(id)}/submit`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-API-Key': API_KEY },
+        body: JSON.stringify({ fields }),
+    });
+    if (!response.ok) throw new Error(`Failed to submit form: ${response.status}`);
+}
 
 /** Fetch a collection by ID */
 export const fetchCollection = async (id: string) => {
