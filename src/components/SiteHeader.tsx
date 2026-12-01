@@ -27,7 +27,8 @@ export function SiteHeader({ site }: SiteHeaderProps) {
   const showBorder = header.borderBottom !== false;
 
   const isActive = (path: string, slug: string) =>
-    location.pathname === path || (location.pathname === "/" && slug === homeSlug);
+    `${location.pathname}${location.hash}` === path ||
+    (location.pathname === "/" && !location.hash && slug === homeSlug);
 
   return (
     <header

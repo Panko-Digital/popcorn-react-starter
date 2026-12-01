@@ -149,24 +149,30 @@ interface SectionProps {
   blueprint?: SiteBlueprint;
   /** True for the first section of the site's home page. */
   isPageLead?: boolean;
+  pageSlug?: string;
 }
 
-export function Section({ block, index, blueprint, isPageLead = false }: SectionProps) {
+export function Section({ block, index, blueprint, isPageLead = false, pageSlug }: SectionProps) {
   const elements = [...(block.elements || [])].sort((a, b) => a.order - b.order);
   if (elements.length === 0) return null;
 
   const layout = blueprintLayoutFor(block, blueprint) || inferSectionLayout(block, index);
+  const sectionBlueprint = blueprint?.sections?.find(section => section.ref === block.ref);
   const parts = partition(elements);
+  const anchorId = block.ref === pageSlug ? undefined : block.ref || undefined;
 
   // Alternate surface tint to separate stacked sections without a blueprint.
   const tinted = index % 2 === 1;
-  const sectionStyle = tinted ? { backgroundColor: "var(--site-muted)" } : undefined;
+  const sectionStyle = {
+    backgroundColor: sectionBlueprint?.backgroundColour || (tinted ? "var(--site-muted)" : undefined),
+    textAlign: sectionBlueprint?.textAlignment,
+  };
 
   const inner = (children: React.ReactNode) => (
     <section
-      id={block.ref || undefined}
+      id={anchorId}
       aria-label={block.name || block.ref || undefined}
-      className="py-14 md:py-20 px-4"
+      className={`${sectionBlueprint?.padding || blueprint?.layout?.sectionPadding || "py-14 md:py-20"} px-4`}
       style={sectionStyle}
     >
       <div className="mx-auto w-full" style={{ maxWidth: "var(--site-max-width)" }}>
@@ -199,7 +205,7 @@ export function Section({ block, index, blueprint, isPageLead = false }: Section
               <BlockElement el={el} />
             </div>
           ))}
-          {parts.rest.map((el) => (
+          {[...parts.cards, ...parts.rest].map((el) => (
             <div key={el.id} className="w-full">
               <BlockElement el={el} />
             </div>
@@ -207,36 +213,64 @@ export function Section({ block, index, blueprint, isPageLead = false }: Section
         </div>,
       );
 
-    case "hero-split":
+    case "hero-split": {
+      const variant = sectionBlueprint?.heroVariant || "split-right";
+      const stacked = variant === "centered" || variant === "stacked";
+      const fullBleed = variant === "full-bleed" && parts.media.some(el => el.type === "image" && el.mediaUrl);
+      const image = parts.media.find(el => el.type === "image" && el.mediaUrl);
+      const fullHeight = sectionBlueprint?.heroFullHeight ? "min-h-screen" : "";
+      const position = sectionBlueprint?.heroTextPosition || "center";
+      const text = (
+        <div className={`relative z-10 flex flex-col gap-5 ${fullBleed ? "max-w-2xl [&_h1]:!text-white [&_h2]:!text-white [&_p]:!text-white [&_a]:!text-white" : ""}`}>
+          {parts.headings.map(leadHeading)}
+          {parts.body.map(el => <BlockElement key={el.id} el={el} />)}
+          <div className={`flex flex-wrap gap-3 ${stacked || (fullBleed && !position.includes("left")) ? "justify-center" : ""}`}>
+            {parts.ctas.map(el => <BlockElement key={el.id} el={el} />)}
+          </div>
+        </div>
+      );
+      if (fullBleed && image) {
+        return (
+          <section id={anchorId} aria-label={block.name} className={`relative overflow-hidden px-6 py-24 ${fullHeight}`}>
+            <img src={image.mediaUrl} alt={image.content || ""} className="absolute inset-0 w-full h-full object-cover" />
+            <div className="absolute inset-0 bg-black/60" />
+            <div
+              className={`relative mx-auto flex ${fullHeight} ${position.includes("bottom") ? "items-end" : position.includes("top") ? "items-start" : "items-center"} ${position.includes("left") ? "justify-start" : "justify-center text-center"}`}
+              style={{ maxWidth: "var(--site-max-width)" }}
+            >
+              {text}
+            </div>
+            <div className="relative z-10">
+              <BlockElement el={{ ...image, type: "image", mediaUrl: undefined }} />
+              {parts.media.filter(el => el !== image).map(el => <BlockElement key={el.id} el={el} />)}
+              {[...parts.cards, ...parts.rest].map(el => <BlockElement key={el.id} el={el} />)}
+            </div>
+          </section>
+        );
+      }
+      const left = variant === "split-left";
+      const ratio = sectionBlueprint?.splitRatio;
       return inner(
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-10 lg:gap-14 items-center">
-          <div className="flex flex-col gap-5">
-            {parts.headings.map(leadHeading)}
-            {parts.body.map((el) => (
-              <BlockElement key={el.id} el={el} />
-            ))}
-            {parts.ctas.length > 0 && (
-              <div className="flex flex-wrap gap-3 mt-2">
-                {parts.ctas.map((el) => (
-                  <BlockElement key={el.id} el={el} />
-                ))}
-              </div>
-            )}
-          </div>
+        <div
+          className={`${stacked || parts.media.length === 0 ? "flex flex-col text-center" : "grid grid-cols-1 md:grid-cols-[var(--hero-columns)]"} ${fullHeight} gap-10 lg:gap-14 items-center`}
+          style={{ "--hero-columns": ratio === "5:4" ? "5fr 4fr" : ratio === "3:2" ? "3fr 2fr" : "1fr 1fr" } as React.CSSProperties}
+        >
+          <div className={left ? "md:order-2" : ""}>{text}</div>
           <div className="flex flex-col gap-4">
-            {parts.media.slice(0, 2).map((el) => (
+            {parts.media.map((el) => (
               <BlockElement key={el.id} el={el} />
             ))}
           </div>
-          {parts.rest.length > 0 && (
+          {parts.cards.length + parts.rest.length > 0 && (
             <div className="md:col-span-2 flex flex-col gap-6">
-              {parts.rest.map((el) => (
+              {[...parts.cards, ...parts.rest].map((el) => (
                 <BlockElement key={el.id} el={el} />
               ))}
             </div>
           )}
         </div>,
       );
+    }
 
     case "cards-grid": {
       const columns = columnsFor(block, blueprint);
@@ -290,7 +324,7 @@ export function Section({ block, index, blueprint, isPageLead = false }: Section
               <BlockElement key={el.id} el={el} />
             ))}
           </div>
-          {parts.rest.map((el) => (
+          {[...parts.media, ...parts.ctas, ...parts.rest].map((el) => (
             <BlockElement key={el.id} el={el} />
           ))}
         </div>,
@@ -309,7 +343,7 @@ export function Section({ block, index, blueprint, isPageLead = false }: Section
             ))}
           </div>
           <div className="flex flex-col gap-6">
-            {parts.rest.map((el) => (
+            {[...parts.cards, ...parts.rest].map((el) => (
               <BlockElement key={el.id} el={el} />
             ))}
             {parts.media.map((el) => (
@@ -363,6 +397,7 @@ export function Section({ block, index, blueprint, isPageLead = false }: Section
               ))}
             </div>
           )}
+          {[...parts.media, ...parts.cards, ...parts.rest].map(el => <BlockElement key={el.id} el={el} />)}
         </div>,
       );
 

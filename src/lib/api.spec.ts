@@ -10,7 +10,7 @@
  *   → extractPageListContent(pageData, blockRef) → CMSListItem[]
  *   → components render items (e.g. Carousel, Slideshow, ImageGallery)
  */
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import {
     extractPageContent,
     extractPageListContent,
@@ -67,6 +67,34 @@ function makePage(elements: CMSElement[], blockRef = 'hero'): CMSPage {
 }
 
 // ─── extractPageListContent ───────────────────────────────────────────────────
+
+it('renders an authorised preview snapshot without network credentials or live submissions', async () => {
+    const page = makePage([makeCollectionElement()]);
+    const snapshot = {
+        site: { id: 'site-preview', homeSlug: 'home' },
+        pages: [page],
+        forms: { contact: { fields: [{ id: 'email', type: 'email' }] } },
+        mediaCollections: { work: { items: [{ id: 'art', publicUrl: 'https://example.com/art.jpg' }] } },
+    };
+    const network = vi.fn();
+    vi.stubGlobal('window', { POPCORN_SITE_CONFIG: { preview: snapshot } });
+    vi.stubGlobal('fetch', network);
+    vi.resetModules();
+    try {
+        const api = await import('./api');
+        expect(await api.fetchSite()).toEqual(snapshot.site);
+        expect(await api.fetchFullPage('home')).toEqual(page);
+        expect(await api.fetchPages()).toEqual([page]);
+        expect(await api.fetchPublicForm('contact')).toEqual(snapshot.forms.contact);
+        expect(await api.fetchMediaCollection('work')).toEqual(snapshot.mediaCollections.work);
+        await expect(api.fetchFullPage('missing')).rejects.toThrow('not found');
+        await expect(api.submitPublicForm('contact', { email: 'preview@example.com' })).rejects.toThrow('Publish your site');
+        expect(network).not.toHaveBeenCalled();
+    } finally {
+        vi.unstubAllGlobals();
+        vi.resetModules();
+    }
+});
 
 describe('extractPageListContent — collection type wiring', () => {
     it('returns list items from a "collection" type element', () => {

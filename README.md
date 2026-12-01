@@ -39,9 +39,31 @@ Create a `.env` file with:
 ```env
 VITE_API_URL=https://api.popcorncms.com/v1/public
 VITE_API_KEY=your-api-key-here
+VITE_SITE_ID=your-site-id
 ```
 
 Get your API key from **Popcorn CMS → Settings → API Keys**.
+Use a site-scoped publishable key. These variables are embedded in the browser
+bundle; never put management tokens or private credentials here.
+
+## Builder previews and deployment
+
+This source also renders Popcorn builder previews and hosted sites. Builder
+previews receive an authorised read-only content snapshot, without API keys or
+bearer tokens. Their configured forms are visible but submissions are disabled.
+Live sites load published content and submit forms to the public API.
+
+After editing this source in the Popcorn monorepo, run `npm run build` here
+before using the local API preview. The API Dockerfile builds and includes the
+same assets and sources; publish submodule changes and update the monorepo
+revision together.
+
+For deployment, run `npm run build` and serve `dist/`. Set the three VITE
+variables before building and rebuild when they change. Configure the host's
+SPA fallback to serve `index.html` for paths that do not match a file.
+Builder ZIP exports include Vercel/Netlify routing configurations and
+step-by-step deployment instructions. Exported sites remain connected to
+Popcorn for content, collections and forms; they are not offline snapshots.
 
 ## Project structure
 

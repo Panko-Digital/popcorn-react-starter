@@ -16,7 +16,10 @@ import {
   Route,
   Navigate,
   useParams,
+  MemoryRouter,
+  useNavigate,
 } from "react-router-dom";
+import { useState, type ReactNode, type MouseEvent } from "react";
 import { useSite } from "./hooks/useSite";
 import { blueprintToCssVariables, useBlueprintFonts } from "./lib/blueprint";
 import { CmsPage } from "./pages/CmsPage";
@@ -24,6 +27,8 @@ import { SiteHeader } from "./components/SiteHeader";
 import { SiteFooter } from "./components/SiteFooter";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import type { SiteMetadata } from "./lib/api";
+import { previewSnapshot } from "./lib/api";
+import { SplashPage } from "./pages/SplashPage";
 
 /**
  * Renders whichever page slug is in the URL.
@@ -35,36 +40,46 @@ function RoutedPage({ site }: { site: SiteMetadata }) {
   const { slug } = useParams<{ slug: string }>();
   const resolved = slug || site.homeSlug;
   return (
-    <CmsPage
-      key={resolved}
-      slug={resolved}
-      siteName={site.name}
-      blueprint={site.blueprint}
-      isHome={resolved === site.homeSlug}
-    />
+    <section id={resolved}>
+      <CmsPage key={resolved} slug={resolved} siteName={site.name} blueprint={site.blueprint} />
+    </section>
   );
 }
 
 function SiteRoutes({ site }: { site: SiteMetadata }) {
+  const [splashDone, setSplashDone] = useState(false);
   const page = (slug: string) => (
-    <CmsPage
-      key={slug}
-      slug={slug}
-      siteName={site.name}
-      blueprint={site.blueprint}
-      isHome={slug === site.homeSlug}
-    />
+    <>
+      {slug === site.homeSlug && site.splash && !splashDone && (
+        <SplashPage
+          slug={site.splash.slug}
+          mode={site.splash.mode}
+          enterTo={site.splash.enterTo}
+          enterLabel={site.splash.enterLabel}
+          onEnter={() => setSplashDone(true)}
+        />
+      )}
+      <section id={slug}>
+        <CmsPage slug={slug} siteName={site.name} blueprint={site.blueprint} />
+      </section>
+      {slug === site.homeSlug && site.sectionSlugs?.map(sectionSlug => (
+        <section id={sectionSlug} key={sectionSlug}>
+          <CmsPage slug={sectionSlug} siteName={site.name} blueprint={site.blueprint} embedded />
+        </section>
+      ))}
+    </>
   );
 
   return (
     <Routes>
       <Route path="/" element={page(site.homeSlug)} />
+      <Route path={`/${site.homeSlug}`} element={page(site.homeSlug)} />
 
       {/*
         Navigation paths are literal, so the slug is bound per route rather than
         read from params — these routes have no param to read.
       */}
-      {site.navigation.map((item) => (
+      {site.navigation.filter(item => item.slug !== site.homeSlug && !item.path.includes("#")).map((item) => (
         <Route key={item.slug} path={item.path} element={page(item.slug)} />
       ))}
 
@@ -106,7 +121,7 @@ function SiteShell() {
     return (
       <div className="min-h-screen flex flex-col" style={style}>
         <main className="flex-1">
-          <CmsPage slug="home" isHome />
+          <CmsPage slug="home" />
         </main>
       </div>
     );
@@ -129,7 +144,28 @@ function SiteShell() {
   );
 }
 
+function PreviewNavigation({ children }: { children: ReactNode }) {
+  const navigate = useNavigate();
+  const handleClick = (event: MouseEvent<HTMLDivElement>) => {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const anchor = (event.target as Element).closest("a");
+    const href = anchor?.getAttribute("href");
+    if ((href?.startsWith("/") && !href.startsWith("//")) || href?.startsWith("#")) {
+      event.preventDefault();
+      navigate(href);
+    }
+  };
+  return <div onClick={handleClick}>{children}</div>;
+}
+
 export default function App() {
+  if (previewSnapshot) {
+    return (
+      <MemoryRouter>
+        <PreviewNavigation><SiteShell /></PreviewNavigation>
+      </MemoryRouter>
+    );
+  }
   return (
     <BrowserRouter>
       <SiteShell />

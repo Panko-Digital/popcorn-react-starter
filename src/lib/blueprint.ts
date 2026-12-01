@@ -17,6 +17,11 @@ const SYSTEM_FONTS = new Set(['sans-serif', 'serif', 'monospace', 'system-ui', '
 
 type CSSVariables = CSSProperties & Record<`--${string}`, string | undefined>;
 
+function fontFamily(font?: string): string | undefined {
+    if (!font) return undefined;
+    return SYSTEM_FONTS.has(font.toLowerCase()) ? font : `'${font}', sans-serif`;
+}
+
 /**
  * Build the inline style object holding every design token.
  */
@@ -26,6 +31,10 @@ export function blueprintToCssVariables(blueprint?: SiteBlueprint): CSSVariables
     const { colours, typography, layout, header, footer } = blueprint;
 
     const vars: CSSVariables = {
+        fontFamily: 'var(--site-body-font)',
+        fontSize: 'var(--site-base-size)',
+        color: 'var(--site-text)',
+        backgroundColor: 'var(--site-background)',
         '--site-primary': colours?.primary,
         '--site-secondary': colours?.secondary,
         '--site-background': colours?.background,
@@ -36,12 +45,8 @@ export function blueprintToCssVariables(blueprint?: SiteBlueprint): CSSVariables
         '--site-border': colours?.border,
         '--site-accent': colours?.accent,
 
-        '--site-heading-font': typography?.headingFont
-            ? `'${typography.headingFont}', sans-serif`
-            : undefined,
-        '--site-body-font': typography?.bodyFont
-            ? `'${typography.bodyFont}', sans-serif`
-            : undefined,
+        '--site-heading-font': fontFamily(typography?.headingFont),
+        '--site-body-font': fontFamily(typography?.bodyFont),
         '--site-base-size': typography?.baseSize,
 
         '--site-max-width': layout?.maxWidth,
