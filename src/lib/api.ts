@@ -7,7 +7,19 @@
 
 // Runtime config injected by the published-site shell HTML.
 // Falls back to Vite env vars so local development still works.
-const _siteConfig = typeof window !== 'undefined' ? (window as any).POPCORN_SITE_CONFIG : null;
+interface SiteConfig {
+    apiUrl?: string;
+    apiKey?: string;
+    siteId?: string;
+    preview?: {
+        site: SiteMetadata;
+        pages: CMSPage[];
+        forms: Record<string, PublicForm>;
+        mediaCollections: Record<string, MediaCollection>;
+    };
+}
+const _siteConfig: SiteConfig | undefined = typeof window !== 'undefined' ? window.POPCORN_SITE_CONFIG : undefined;
+export const previewSnapshot = _siteConfig?.preview;
 const API_URL: string = _siteConfig?.apiUrl ?? import.meta.env.VITE_API_URL;
 const API_KEY: string = _siteConfig?.apiKey ?? import.meta.env.VITE_API_KEY;
 
@@ -184,6 +196,8 @@ export interface SiteMetadata {
     blueprint: SiteBlueprint;
     /** Slug of the page that renders at the site root */
     homeSlug: string;
+    sectionSlugs?: string[];
+    splash?: { slug: string; mode: "scroll-through" | "enter-button"; enterTo: string; enterLabel: string };
     navigation: SiteNavigationItem[];
     publishedUrl: string | null;
     publishedAt: string | null;
@@ -200,6 +214,7 @@ export interface SiteMetadata {
  * which is the correct behaviour for local development against a single site.
  */
 export const fetchSite = async (): Promise<SiteMetadata> => {
+    if (previewSnapshot) return previewSnapshot.site;
     const response = await fetch(`${API_URL}/site${siteScope()}`, {
         headers: { 'X-API-Key': API_KEY },
     });
@@ -214,7 +229,8 @@ export const fetchSite = async (): Promise<SiteMetadata> => {
 
 /** Fetch all published pages (list view — no block content) */
 export const fetchPages = async (): Promise<Page[]> => {
-    const response = await fetch(`${API_URL}/pages`, {
+    if (previewSnapshot) return previewSnapshot.pages;
+    const response = await fetch(`${API_URL}/pages${siteScope()}`, {
         headers: { 'X-API-Key': API_KEY },
     });
 
@@ -234,7 +250,12 @@ export const fetchPages = async (): Promise<Page[]> => {
  * `home`, and without scoping the API may return a different site's page.
  */
 export const fetchFullPage = async (slug: string): Promise<CMSPage> => {
-    const response = await fetch(`${API_URL}/pages/${slug}${siteScope()}`, {
+    if (previewSnapshot) {
+        const page = previewSnapshot.pages.find(page => page.slug === slug);
+        if (!page) throw new Error(`Preview page "${slug}" was not found`);
+        return page;
+    }
+    const response = await fetch(`${API_URL}/pages/${encodeURIComponent(slug)}${siteScope()}`, {
         headers: { 'X-API-Key': API_KEY },
     });
 
@@ -257,6 +278,11 @@ export interface PublicForm {
 }
 
 export async function fetchMediaCollection(id: string): Promise<MediaCollection> {
+    if (previewSnapshot) {
+        const collection = previewSnapshot.mediaCollections[id];
+        if (!collection) throw new Error('Preview media collection was not found');
+        return collection;
+    }
     const response = await fetch(`${API_URL}/media-collections/${encodeURIComponent(id)}`, {
         headers: { 'X-API-Key': API_KEY },
     });
@@ -266,6 +292,11 @@ export async function fetchMediaCollection(id: string): Promise<MediaCollection>
 }
 
 export async function fetchPublicForm(id: string): Promise<PublicForm> {
+    if (previewSnapshot) {
+        const form = previewSnapshot.forms[id];
+        if (!form) throw new Error('Preview form was not found');
+        return form;
+    }
     const response = await fetch(`${API_URL}/forms/${encodeURIComponent(id)}/config`, {
         headers: { 'X-API-Key': API_KEY },
     });
@@ -274,6 +305,7 @@ export async function fetchPublicForm(id: string): Promise<PublicForm> {
 }
 
 export async function submitPublicForm(id: string, fields: Record<string, FormDataEntryValue>): Promise<void> {
+    if (previewSnapshot) throw new Error('Publish your site to test form submissions.');
     const response = await fetch(`${API_URL}/forms/${encodeURIComponent(id)}/submit`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-API-Key': API_KEY },

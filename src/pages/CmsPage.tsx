@@ -6,6 +6,8 @@
  * placeholder copy — what the operator built is what renders.
  */
 import { useQuery } from "@tanstack/react-query";
+import { useEffect } from "react";
+import { useLocation } from "react-router-dom";
 import { fetchFullPage } from "../lib/api";
 import type { SiteBlueprint } from "../lib/api";
 import { Section } from "../components/Section";
@@ -16,11 +18,12 @@ interface CmsPageProps {
   slug: string;
   siteName?: string;
   blueprint?: SiteBlueprint;
-  /** True when this is the site's home page, which gets the <h1> treatment. */
-  isHome?: boolean;
+  /** Section-pages share their parent page's title and heading hierarchy. */
+  embedded?: boolean;
 }
 
-export function CmsPage({ slug, siteName, blueprint, isHome = false }: CmsPageProps) {
+export function CmsPage({ slug, siteName, blueprint, embedded = false }: CmsPageProps) {
+  const { hash } = useLocation();
   const {
     data: page,
     isLoading,
@@ -31,6 +34,12 @@ export function CmsPage({ slug, siteName, blueprint, isHome = false }: CmsPagePr
     retry: 2,
     retryDelay: 1000,
   });
+
+  useEffect(() => {
+    if (!page || !hash) return;
+    const target = document.getElementById(decodeURIComponent(hash.slice(1)));
+    target?.scrollIntoView({ behavior: "smooth" });
+  }, [page, hash]);
 
   if (isLoading) {
     return (
@@ -68,12 +77,12 @@ export function CmsPage({ slug, siteName, blueprint, isHome = false }: CmsPagePr
 
   return (
     <>
-      <SeoHead
+      {!embedded && <SeoHead
         title={page.title}
         description={page.description || undefined}
         siteName={siteName}
         pageSlug={page.slug}
-      />
+      />}
 
       {blocks.length === 0 ? (
         <div className="py-24 px-4 text-center" style={{ color: "var(--site-muted-foreground)" }}>
@@ -89,7 +98,8 @@ export function CmsPage({ slug, siteName, blueprint, isHome = false }: CmsPagePr
               block={block}
               index={index}
               blueprint={blueprint}
-              isPageLead={isHome && index === 0}
+              isPageLead={!embedded && index === 0}
+              pageSlug={slug}
             />
           </ErrorBoundary>
         ))

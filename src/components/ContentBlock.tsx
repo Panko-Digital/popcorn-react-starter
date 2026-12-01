@@ -47,9 +47,10 @@ import { VideoPlayer } from "./VideoPlayer";
 import { EnhancedCollection } from "./EnhancedCollection";
 import { ImageGallery } from "./ImageGallery";
 import { Slideshow } from "./Slideshow";
+import { Carousel } from "./Carousel";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { fetchMediaCollection, fetchPublicForm, submitPublicForm } from "../lib/api";
+import { fetchMediaCollection, fetchPublicForm, submitPublicForm, previewSnapshot } from "../lib/api";
 import { containsIframe } from "../lib/content-utils";
 import type { CMSBlock, CMSElement, CMSListItem } from "../lib/api";
 
@@ -353,6 +354,34 @@ function ElementVideo({ el }: { el: CMSElement }) {
 function ElementList({ el }: { el: CMSElement }) {
   const items: CMSListItem[] = el.list?.items ?? [];
   if (items.length === 0) return null;
+  const sorted = [...items].sort((a, b) => (a.position ?? a.order ?? 0) - (b.position ?? b.order ?? 0));
+  if (el.config?.display === "carousel") {
+    return <Carousel items={sorted.map(item => ({
+      id: item.id, title: item.title, description: item.content || undefined,
+      imageUrl: item.mediaUrl || undefined, link: item.link || undefined,
+    }))} />;
+  }
+  if (el.config?.display === "slideshow" && sorted.every(item => item.mediaUrl)) {
+    return <Slideshow slides={sorted.map(item => ({
+      id: item.id, title: item.title, imageUrl: item.mediaUrl!,
+      subtitle: item.content || undefined,
+      ctaLabel: item.link ? `View ${item.title}` : undefined, ctaHref: item.link || undefined,
+    }))} />;
+  }
+  if (el.config?.display === "cards") {
+    const columns = Number(el.config.columns);
+    const grid = columns === 2 ? "md:grid-cols-2" : columns === 4 ? "md:grid-cols-2 lg:grid-cols-4" : "md:grid-cols-3";
+    return <div className={`grid grid-cols-1 ${grid} gap-6`}>{sorted.map(item => (
+      <article key={item.id} className="overflow-hidden rounded-xl border" style={{ backgroundColor: "var(--site-card)", borderColor: "var(--site-border)" }}>
+        {item.mediaUrl && <img src={item.mediaUrl} alt={item.caption || item.title} className="w-full aspect-[4/3] object-cover" loading="lazy" />}
+        <div className="p-6">
+          <h3 className="font-semibold mb-2">{item.title}</h3>
+          {item.content && <p>{item.content}</p>}
+          {item.link && /^(https?:\/\/|\/|#|mailto:|tel:)/.test(item.link) && <a className="inline-block mt-3 underline" href={item.link}>View {item.title}</a>}
+        </div>
+      </article>
+    ))}</div>;
+  }
 
   return (
     <ul className="space-y-3">
@@ -474,7 +503,8 @@ function ElementForm({ id }: { id: string }) {
         </label>
       ))}
       <div hidden><label>Leave this field empty<input name={form.honeypotFieldName} tabIndex={-1} autoComplete="off" /></label></div>
-      <button type="submit" disabled={status === "sending"} className="rounded px-5 py-2 bg-[var(--site-primary)] text-white">
+      {previewSnapshot && <p className="text-sm" role="note">Preview only. Publish your site to test submissions.</p>}
+      <button type="submit" disabled={status === "sending" || Boolean(previewSnapshot)} className="rounded px-5 py-2 bg-[var(--site-primary)] text-white disabled:opacity-50">
         {status === "sending" ? "Sending..." : form.settings?.submitButtonText || "Send"}
       </button>
       {status === "success" && <p role="status">Thank you. Your message has been sent.</p>}
@@ -530,7 +560,7 @@ function ElementDynamicContent({ el }: { el: CMSElement }) {
  *
  * Exported so section layouts can place individual elements into panes.
  */
-export function BlockElement({
+function ElementContent({
   el,
   asPageTitle = false,
 }: {
@@ -579,6 +609,27 @@ export function BlockElement({
         <p style={{ color: "var(--site-muted-foreground)" }}>{el.content}</p>
       ) : null;
   }
+}
+
+export function BlockElement({ el, asPageTitle = false }: { el: CMSElement; asPageTitle?: boolean }) {
+  const content = <ElementContent el={el} asPageTitle={asPageTitle} />;
+  const editableMedia = ["image", "video", "gallery"].includes(el.type);
+  if (!previewSnapshot || !editableMedia) return content;
+  const action = el.type === "gallery" ? "select-collection" : el.type === "video" ? "select-video" : "select-image";
+  return (
+    <div className="relative w-full">
+      {content}
+      <button
+        type="button"
+        className="relative z-10 rounded border bg-white px-3 py-1 text-xs text-gray-800 shadow-sm"
+        onClick={() => window.parent.postMessage({
+          type: "popcorn-preview-action", action, elementId: el.id, altText: el.content,
+        }, "*")}
+      >
+        {el.type === "gallery" ? "Choose gallery" : el.type === "video" ? "Change video" : "Change image"}
+      </button>
+    </div>
+  );
 }
 
 // ─── Public component ─────────────────────────────────────────────────────────
