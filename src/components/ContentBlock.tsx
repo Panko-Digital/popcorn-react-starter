@@ -49,10 +49,10 @@ import { ImageGallery } from "./ImageGallery";
 import { Slideshow } from "./Slideshow";
 import { Carousel } from "./Carousel";
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
-import { fetchMediaCollection, fetchPublicForm, submitPublicForm, previewSnapshot } from "../lib/api";
+import { useEffect, useState } from "react";
+import { fetchMediaCollection, fetchPublicForm, submitPublicForm, previewSnapshot, FormSubmissionError } from "../lib/api";
 import { containsIframe } from "../lib/content-utils";
-import type { CMSBlock, CMSElement, CMSListItem } from "../lib/api";
+import type { CMSBlock, CMSElement, CMSListItem, PublicForm } from "../lib/api";
 
 // ─── Element renderers ────────────────────────────────────────────────────────
 
@@ -177,15 +177,22 @@ function ElementLink({ el }: { el: CMSElement }) {
 function ElementCard({ el }: { el: CMSElement }) {
   const description = el.config?.description;
   if (!el.content && !description) return null;
+  const href =
+    typeof el.config?.href === "string" && /^(https?:\/\/|\/|#|mailto:|tel:)/.test(el.config.href)
+      ? el.config.href
+      : undefined;
 
   return (
     <article
-      className="p-6 rounded-xl border h-full"
+      className="relative p-6 rounded-xl border h-full overflow-hidden"
       style={{
         backgroundColor: "var(--site-card)",
         borderColor: "var(--site-border)",
       }}
     >
+      {el.mediaUrl && (
+        <img src={el.mediaUrl} alt={el.content || ""} className="-mx-6 -mt-6 mb-4 w-[calc(100%+3rem)] max-w-none aspect-[4/3] object-cover" loading="lazy" />
+      )}
       {el.content && (
         <h3
           className="font-semibold mb-2"
@@ -201,6 +208,11 @@ function ElementCard({ el }: { el: CMSElement }) {
         >
           {description}
         </p>
+      )}
+      {href && (
+        <a href={href} className="absolute inset-0" aria-label={el.content || description}>
+          <span className="sr-only">{el.content || description}</span>
+        </a>
       )}
     </article>
   );
@@ -368,6 +380,21 @@ function ElementList({ el }: { el: CMSElement }) {
       ctaLabel: item.link ? `View ${item.title}` : undefined, ctaHref: item.link || undefined,
     }))} />;
   }
+  if (el.config?.display === "accordion") {
+    return (
+      <div className="w-full divide-y rounded-xl border" style={{ borderColor: "var(--site-border)" }}>
+        {sorted.map((item) => (
+          <details key={item.id} className="group p-4">
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-medium">
+              {item.title}
+              <span aria-hidden="true" className="transition-transform group-open:rotate-45">+</span>
+            </summary>
+            {item.content && <p className="mt-3 text-sm whitespace-pre-line" style={{ color: "var(--site-muted-foreground)" }}>{item.content}</p>}
+          </details>
+        ))}
+      </div>
+    );
+  }
   if (el.config?.display === "cards") {
     const columns = Number(el.config.columns);
     const grid = columns === 2 ? "md:grid-cols-2" : columns === 4 ? "md:grid-cols-2 lg:grid-cols-4" : "md:grid-cols-3";
@@ -464,52 +491,221 @@ function ElementGallery({ el }: { el: CMSElement }) {
   );
 }
 
-function ElementForm({ id }: { id: string }) {
+type PublicFormField = PublicForm["fields"][number];
+type FormControl = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
+
+const SAFE_URL = /^(https?:\/\/|\/)/;
+
+function ruleValue(field: PublicFormField, type: string) {
+  return field.validation?.find((rule) => rule.type === type)?.value;
+}
+
+/** Native constraint attributes derived from the field's validation rules. */
+function constraintProps(field: PublicFormField) {
+  const num = (v: unknown) => (v === undefined || v === "" || isNaN(Number(v)) ? undefined : Number(v));
+  const pattern = ruleValue(field, "pattern");
+  return {
+    minLength: num(ruleValue(field, "minLength")),
+    maxLength: num(ruleValue(field, "maxLength")),
+    min: field.type === "number" ? num(ruleValue(field, "min")) : undefined,
+    max: field.type === "number" ? num(ruleValue(field, "max")) : undefined,
+    pattern: typeof pattern === "string" && isValidPattern(pattern) ? stripAnchors(pattern) : undefined,
+  };
+}
+
+function isValidPattern(pattern: string) {
+  try {
+    new RegExp(pattern);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// The HTML pattern attribute is implicitly anchored and compiled with the `v`
+// flag, which rejects some escapes that are valid in stored patterns.
+function stripAnchors(pattern: string) {
+  const match = /^\^\(\?:(.*)\)\$$/.exec(pattern);
+  return match ? match[1] : pattern.replace(/^\^/, "").replace(/\$$/, "");
+}
+
+/** Custom message for whichever constraint failed, falling back to the browser's. */
+function messageFor(field: PublicFormField, validity: ValidityState): string {
+  const rule = (type: string) => field.validation?.find((r) => r.type === type)?.message;
+  if (validity.valueMissing) return field.requiredMessage || "";
+  if (validity.typeMismatch || validity.badInput) return field.invalidMessage || "";
+  if (validity.tooShort) return rule("minLength") || "";
+  if (validity.tooLong) return rule("maxLength") || "";
+  if (validity.patternMismatch) return rule("pattern") || field.invalidMessage || "";
+  if (validity.rangeUnderflow) return rule("min") || "";
+  if (validity.rangeOverflow) return rule("max") || "";
+  return "";
+}
+
+function FormFieldControl({ field }: { field: PublicFormField }) {
+  const controlProps = {
+    name: field.id,
+    required: field.required,
+    "aria-describedby": field.helpText ? `${field.id}-help` : undefined,
+    onInvalid: (event: React.FormEvent<FormControl>) => {
+      const message = messageFor(field, event.currentTarget.validity);
+      if (message) event.currentTarget.setCustomValidity(message);
+    },
+    onInput: (event: React.FormEvent<FormControl>) => event.currentTarget.setCustomValidity(""),
+    onChange: (event: React.ChangeEvent<FormControl>) => event.currentTarget.setCustomValidity(""),
+  };
+  const help = field.helpText ? (
+    <span id={`${field.id}-help`} className="mt-1 block text-xs font-normal opacity-70">{field.helpText}</span>
+  ) : null;
+  const options = field.options ?? [];
+
+  if ((field.type === "radio" || field.type === "checkbox") && options.length > 0) {
+    return (
+      <fieldset className="block text-sm" data-field={field.id} data-group-type={field.type} data-required={field.required || undefined}>
+        <legend className="font-medium">{field.label}</legend>
+        <div className="mt-1 space-y-1">
+          {options.map((option) => (
+            <label key={option} className="flex items-center gap-2 font-normal">
+              <input
+                {...controlProps}
+                type={field.type}
+                value={option}
+                required={field.type === "radio" && field.required}
+                defaultChecked={field.defaultValue === option}
+              />
+              {option}
+            </label>
+          ))}
+        </div>
+        {help}
+      </fieldset>
+    );
+  }
+
+  if (field.type === "checkbox") {
+    return (
+      <label className="flex items-start gap-2 text-sm">
+        <input {...controlProps} type="checkbox" value="yes" className="mt-1" defaultChecked={Boolean(field.defaultValue)} />
+        <span>
+          {field.label}
+          {help}
+        </span>
+      </label>
+    );
+  }
+
+  return (
+    <label className="block text-sm font-medium">
+      {field.label}
+      {field.type === "textarea" ? (
+        <textarea {...controlProps} {...constraintProps(field)} placeholder={field.placeholder} defaultValue={field.defaultValue} className="mt-1 block w-full rounded border p-2" />
+      ) : field.type === "select" ? (
+        <select {...controlProps} defaultValue={field.defaultValue ?? ""} className="mt-1 block w-full rounded border p-2">
+          <option value="" disabled>Select an option</option>
+          {options.map((option) => <option key={option} value={option}>{option}</option>)}
+        </select>
+      ) : (
+        <input {...controlProps} {...constraintProps(field)} type={field.type} placeholder={field.placeholder} defaultValue={field.defaultValue} className="mt-1 block w-full rounded border p-2" />
+      )}
+      {help}
+    </label>
+  );
+}
+
+/** Collects values, keeping every checked option of multi-choice checkbox groups. */
+function collectFormValues(target: HTMLFormElement, fields: PublicFormField[]) {
+  const data = new FormData(target);
+  const values: Record<string, FormDataEntryValue | FormDataEntryValue[]> = {};
+  for (const [key, value] of data.entries()) values[key] = value;
+  for (const field of fields) {
+    if (field.type === "checkbox" && (field.options?.length ?? 0) > 0) values[field.id] = data.getAll(field.id);
+  }
+  return values;
+}
+
+function ElementForm({ id, config }: { id: string; config?: Record<string, any> }) {
   const [status, setStatus] = useState<"idle" | "sending" | "success" | "error">("idle");
+  const [errorText, setErrorText] = useState("");
+  const [open, setOpen] = useState(false);
   const { data: form, isLoading, isError } = useQuery({
     queryKey: ["form", id],
     queryFn: () => fetchPublicForm(id),
   });
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (event: KeyboardEvent) => event.key === "Escape" && setOpen(false);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open]);
+
   if (isLoading) return <p>Loading form...</p>;
   if (isError || !form) return <p role="alert">The form could not be loaded. Please try again later.</p>;
+
+  const settings = form.settings ?? {};
 
   const onSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const target = event.currentTarget;
+    const missingGroup = form.fields.find(
+      (field) => field.type === "checkbox" && field.required && (field.options?.length ?? 0) > 0 &&
+        !target.querySelector(`input[name="${CSS.escape(field.id)}"]:checked`),
+    );
+    if (missingGroup) {
+      setErrorText(missingGroup.requiredMessage || `Please choose at least one option for ${missingGroup.label || missingGroup.id}.`);
+      setStatus("error");
+      return;
+    }
     setStatus("sending");
     try {
-      await submitPublicForm(id, Object.fromEntries(new FormData(target).entries()));
+      await submitPublicForm(id, collectFormValues(target, form.fields));
       target.reset();
       setStatus("success");
-    } catch {
+      if (typeof settings.redirectUrl === "string" && SAFE_URL.test(settings.redirectUrl)) {
+        window.location.assign(settings.redirectUrl);
+      }
+    } catch (error) {
+      setErrorText(
+        error instanceof FormSubmissionError && error.validationMessage
+          ? error.validationMessage
+          : settings.errorMessage || "Your message could not be sent. Please try again.",
+      );
       setStatus("error");
     }
   };
-  return (
+
+  const formElement = (
     <form onSubmit={onSubmit} className="w-full space-y-4">
-      {form.fields.map((field) => (
-        <label key={field.id} className="block text-sm font-medium">
-          {field.label}
-          {field.type === "textarea" ? (
-            <textarea name={field.id} required={field.required} placeholder={field.placeholder} className="mt-1 block w-full rounded border p-2" />
-          ) : field.type === "select" ? (
-            <select name={field.id} required={field.required} defaultValue="" className="mt-1 block w-full rounded border p-2">
-              <option value="" disabled>Select an option</option>
-              {field.options?.map((option) => <option key={option} value={option}>{option}</option>)}
-            </select>
-          ) : (
-            <input name={field.id} type={field.type} required={field.required} placeholder={field.placeholder} className="mt-1 block w-full rounded border p-2" />
-          )}
-        </label>
-      ))}
+      {form.fields.map((field) => <FormFieldControl key={field.id} field={field} />)}
       <div hidden><label>Leave this field empty<input name={form.honeypotFieldName} tabIndex={-1} autoComplete="off" /></label></div>
       {previewSnapshot && <p className="text-sm" role="note">Preview only. Publish your site to test submissions.</p>}
       <button type="submit" disabled={status === "sending" || Boolean(previewSnapshot)} className="rounded px-5 py-2 bg-[var(--site-primary)] text-white disabled:opacity-50">
-        {status === "sending" ? "Sending..." : form.settings?.submitButtonText || "Send"}
+        {status === "sending" ? "Sending..." : settings.submitButtonText || "Send"}
       </button>
-      {status === "success" && <p role="status">Thank you. Your message has been sent.</p>}
-      {status === "error" && <p role="alert">Your message could not be sent. Please try again.</p>}
+      {status === "success" && <p role="status">{settings.successMessage || "Thank you. Your message has been sent."}</p>}
+      {status === "error" && <p role="alert">{errorText}</p>}
     </form>
+  );
+
+  const isModal = config?.display === "modal" || form.displayMode === "modal";
+  if (!isModal) return formElement;
+
+  const triggerLabel = config?.triggerLabel || settings.triggerLabel || form.name || "Open form";
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)} className="inline-flex items-center justify-center px-7 py-3.5 rounded-md font-medium text-white transition-opacity hover:opacity-90" style={{ backgroundColor: "var(--site-primary)" }}>
+        {triggerLabel}
+      </button>
+      {open && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={() => setOpen(false)}>
+          <div role="dialog" aria-modal="true" aria-label={form.name || triggerLabel} className="relative w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-xl p-6 shadow-xl" style={{ backgroundColor: "var(--site-card, #fff)" }} onClick={(event) => event.stopPropagation()}>
+            <button type="button" aria-label="Close" onClick={() => setOpen(false)} className="absolute right-3 top-3 text-xl leading-none opacity-60 hover:opacity-100">×</button>
+            {form.name && <h2 className="mb-4 text-xl font-semibold" style={{ fontFamily: "var(--site-heading-font)" }}>{form.name}</h2>}
+            {formElement}
+          </div>
+        </div>
+      )}
+    </>
   );
 }
 
@@ -597,7 +793,7 @@ function ElementContent({
     case "gallery":
       return <ElementGallery el={el} />;
     case "form":
-      return el.formId ? <ElementForm id={el.formId} /> : <p role="alert">This form is not configured.</p>;
+      return el.formId ? <ElementForm id={el.formId} config={el.config} /> : <p role="alert">This form is not configured.</p>;
     case "dynamic-content-reference":
       return <ElementDynamicContent el={el} />;
     // video-background is a full-screen decoration — use VideoBackground instead

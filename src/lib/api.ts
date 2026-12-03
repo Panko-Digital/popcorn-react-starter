@@ -271,10 +271,43 @@ export interface MediaCollection {
     items: Array<{ id: string; publicUrl: string; altText?: string | null; originalFilename: string; contentType: string }>;
 }
 
+export interface PublicFormValidationRule {
+    type: 'minLength' | 'maxLength' | 'pattern' | 'min' | 'max' | 'custom';
+    value: string | number;
+    message: string;
+}
+
 export interface PublicForm {
-    fields: Array<{ id: string; type: string; label: string; required: boolean; placeholder?: string; options?: string[] }>;
-    settings: { submitButtonText?: string };
+    name?: string;
+    displayMode?: 'embedded' | 'modal' | 'signup-box';
+    fields: Array<{
+        id: string;
+        type: string;
+        label: string;
+        required: boolean;
+        placeholder?: string;
+        options?: string[];
+        validation?: PublicFormValidationRule[];
+        helpText?: string;
+        defaultValue?: string;
+        requiredMessage?: string;
+        invalidMessage?: string;
+    }>;
+    settings: {
+        submitButtonText?: string;
+        successMessage?: string;
+        errorMessage?: string;
+        redirectUrl?: string;
+        triggerLabel?: string;
+    };
     honeypotFieldName: string;
+}
+
+/** Thrown when a submission is rejected; carries the server's validation message for 400s. */
+export class FormSubmissionError extends Error {
+    constructor(public status: number, public validationMessage?: string) {
+        super(`Failed to submit form: ${status}`);
+    }
 }
 
 export async function fetchMediaCollection(id: string): Promise<MediaCollection> {
@@ -304,14 +337,23 @@ export async function fetchPublicForm(id: string): Promise<PublicForm> {
     return response.json();
 }
 
-export async function submitPublicForm(id: string, fields: Record<string, FormDataEntryValue>): Promise<void> {
+export async function submitPublicForm(id: string, fields: Record<string, FormDataEntryValue | FormDataEntryValue[]>): Promise<void> {
     if (previewSnapshot) throw new Error('Publish your site to test form submissions.');
     const response = await fetch(`${API_URL}/forms/${encodeURIComponent(id)}/submit`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-API-Key': API_KEY },
         body: JSON.stringify({ fields }),
     });
-    if (!response.ok) throw new Error(`Failed to submit form: ${response.status}`);
+    if (!response.ok) {
+        let message: string | undefined;
+        if (response.status === 400) {
+            const body = await response.json().catch(() => null);
+            // Validation failures arrive as { message: 'Validation failed', errors: string[] }.
+            const raw = Array.isArray(body?.errors) && body.errors.length ? body.errors : body?.message;
+            message = Array.isArray(raw) ? raw.join(' ') : typeof raw === 'string' ? raw : undefined;
+        }
+        throw new FormSubmissionError(response.status, message);
+    }
 }
 
 /** Fetch a collection by ID */
