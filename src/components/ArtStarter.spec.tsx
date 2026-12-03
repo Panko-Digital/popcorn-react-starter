@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { BlockElement } from "./ContentBlock";
 import { Section } from "./Section";
 import type { SiteBlueprint, CMSBlock, CMSElement } from "../lib/api";
-import { fetchMediaCollection, fetchPublicForm, submitPublicForm } from "../lib/api";
+import { fetchMediaCollection, fetchPublicForm, submitPublicForm, FormSubmissionError } from "../lib/api";
 import { blueprintToCssVariables } from "../lib/blueprint";
 
 describe("art starter public content", () => {
@@ -102,6 +102,76 @@ describe("art starter public content", () => {
     expect(html).toContain('name="email"');
     expect(html).toContain('name="message"');
     expect(html).toContain("Send enquiry");
+  });
+
+  it("renders imported form groups, help text and validation constraints", () => {
+    const client = new QueryClient();
+    client.setQueryData(["form", "imported"], {
+      fields: [
+        { id: "email", label: "Email", type: "email", required: true, helpText: "We never share it" },
+        { id: "code", label: "Code", type: "text", required: false, validation: [
+          { type: "maxLength", value: 6, message: "Too long" },
+          { type: "pattern", value: "^(?:[A-Z]{3}\\d{3})$", message: "Use ABC123" },
+        ] },
+        { id: "plan", label: "Plan", type: "radio", required: true, options: ["Basic", "Pro"] },
+        { id: "topics", label: "Topics", type: "checkbox", required: false, options: ["News", "Offers"] },
+      ],
+      settings: {},
+      honeypotFieldName: "website",
+    });
+    const html = renderToStaticMarkup(
+      <QueryClientProvider client={client}>
+        <BlockElement el={{ id: "form", type: "form", order: 0, content: "", formId: "imported" }} />
+      </QueryClientProvider>,
+    );
+    expect(html).toContain("We never share it");
+    expect(html).toContain('maxLength="6"');
+    expect(html).toContain('pattern="[A-Z]{3}\\d{3}"');
+    expect(html.match(/ type="radio"/g)).toHaveLength(2);
+    expect(html.match(/name="topics"/g)).toHaveLength(2);
+    expect(html).toContain("<legend");
+  });
+
+  it("renders modal forms behind their trigger button", () => {
+    const client = new QueryClient();
+    client.setQueryData(["form", "popup"], {
+      name: "Book a call",
+      displayMode: "modal",
+      fields: [{ id: "email", label: "Email", type: "email", required: true }],
+      settings: {},
+      honeypotFieldName: "website",
+    });
+    const html = renderToStaticMarkup(
+      <QueryClientProvider client={client}>
+        <BlockElement el={{ id: "form", type: "form", order: 0, content: "", formId: "popup", config: { triggerLabel: "Get started" } }} />
+      </QueryClientProvider>,
+    );
+    expect(html).toContain("Get started");
+    expect(html).not.toContain('name="email"');
+  });
+
+  it("renders accordion lists as disclosure widgets", () => {
+    const html = renderToStaticMarkup(
+      <BlockElement el={{ id: "faq", type: "list-reference", content: "", order: 0, config: { display: "accordion" }, list: {
+        id: "faq", items: [{ id: "q", title: "Do you ship?", content: "Worldwide.", mediaUrl: "", position: 0 }],
+      } }} />,
+    );
+    expect(html).toContain("<details");
+    expect(html).toContain("Do you ship?");
+    expect(html).toContain("Worldwide.");
+  });
+
+  it("surfaces server validation messages from rejected submissions", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({
+      ok: false, status: 400, json: async () => ({ message: "Validation failed", errors: ["Please enter your email"] }),
+    }));
+    try {
+      const error = await submitPublicForm("contact", {}).catch((e) => e);
+      expect(error).toBeInstanceOf(FormSubmissionError);
+      expect(error.validationMessage).toBe("Please enter your email");
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("loads public resources and submits fields, reporting errors", async () => {
