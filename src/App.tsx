@@ -21,7 +21,7 @@ import {
 } from "react-router-dom";
 import { useState, type ReactNode, type MouseEvent } from "react";
 import { useSite } from "./hooks/useSite";
-import { blueprintToCssVariables, useBlueprintFonts } from "./lib/blueprint";
+import { blueprintToCssVariables, useBlueprintFonts, SiteDesignContext } from "./lib/blueprint";
 import { CmsPage } from "./pages/CmsPage";
 import { SiteHeader } from "./components/SiteHeader";
 import { SiteFooter } from "./components/SiteFooter";
@@ -128,6 +128,7 @@ function SiteShell() {
   }
 
   return (
+    <SiteDesignContext.Provider value={site.blueprint}>
     <div className="min-h-screen flex flex-col" style={style}>
       <ErrorBoundary>
         <SiteHeader site={site} />
@@ -141,6 +142,7 @@ function SiteShell() {
         <SiteFooter site={site} />
       </ErrorBoundary>
     </div>
+    </SiteDesignContext.Provider>
   );
 }
 

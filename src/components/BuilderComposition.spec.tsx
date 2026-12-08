@@ -1,0 +1,304 @@
+import { describe, expect, it, vi } from "vitest";
+import { renderToStaticMarkup } from "react-dom/server";
+import { MemoryRouter } from "react-router-dom";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { SiteHeader } from "./SiteHeader";
+import { Section } from "./Section";
+import { BlockElement } from "./ContentBlock";
+import { ImageGallery } from "./ImageGallery";
+import { SiteDesignContext, blueprintToCssVariables } from "../lib/blueprint";
+import type { CMSBlock, SiteBlueprint, SiteMetadata } from "../lib/api";
+
+vi.mock("../lib/api", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../lib/api")>()),
+  previewSnapshot: {},
+}));
+
+describe("builder component composition", () => {
+  const block: CMSBlock = {
+    id: "intro",
+    ref: "intro",
+    name: "Introduction",
+    order: 0,
+    elements: [
+      { id: "text", type: "text", content: "Our business", order: 0 },
+      { id: "photo", type: "image", content: "Team photo", order: 1 },
+    ],
+  };
+
+  it("renders a visible editable image slot alongside existing text", () => {
+    const html = renderToStaticMarkup(
+      <Section
+        block={block}
+        index={0}
+        blueprint={
+          {
+            sections: [{ ref: "intro", layout: "two-column" }],
+          } as SiteBlueprint
+        }
+      />,
+    );
+    expect(html).toContain("md:grid-cols-2");
+    expect(html).toContain("Our business");
+    expect(html).toContain("Image placeholder: Team photo");
+    expect(html).toContain("Change image");
+  });
+
+  it("renders API elements with nullable config instead of losing the section", () => {
+    const html = renderToStaticMarkup(
+      <Section
+        block={{
+          ...block,
+          elements: block.elements.map((element) => ({
+            ...element,
+            config: null,
+          })),
+        }}
+        index={0}
+      />,
+    );
+    expect(html).toContain("Our business");
+    expect(html).toContain("Image placeholder: Team photo");
+  });
+
+  it("renders background media and its selection control", () => {
+    const html = renderToStaticMarkup(
+      <Section
+        block={block}
+        index={0}
+        blueprint={
+          {
+            sections: [
+              {
+                ref: "intro",
+                backgroundImage: "https://example.test/background.jpg",
+              },
+            ],
+          } as SiteBlueprint
+        }
+      />,
+    );
+    expect(html).toContain("background-image:");
+    expect(html).toContain("background.jpg");
+    expect(html).toContain("Change background image");
+    expect(html).toContain("Our business");
+  });
+
+  it("shows a full-bleed blueprint background without an extra image placeholder", () => {
+    const html = renderToStaticMarkup(
+      <Section
+        block={{ ...block, elements: [{ ...block.elements[0] }] }}
+        index={0}
+        blueprint={{
+          sections: [{ ref: "intro", layout: "hero-split", heroVariant: "full-bleed",
+            backgroundImage: "https://example.test/hero.jpg" }],
+        } as SiteBlueprint}
+      />,
+    );
+    expect(html).toContain("hero.jpg");
+    expect(html).toContain("Change background image");
+    expect(html).not.toContain("Image placeholder");
+  });
+
+  it("does not override explicit site section padding with density spacing", () => {
+    const html = renderToStaticMarkup(
+      <Section block={block} index={0} blueprint={{
+        colours: { primary: "#000", secondary: "#000", background: "#fff", text: "#000" },
+        typography: { headingFont: "serif", bodyFont: "sans-serif", baseSize: "base" },
+        header: {}, footer: {},
+        layout: { maxWidth: "1200px", sectionPadding: "py-24" }, sections: [],
+      }} />,
+    );
+    expect(html).toContain("py-24");
+    expect(html).not.toContain("padding-block:var(--site-section-space)");
+  });
+
+  it("renders a carousel placeholder without requiring a media collection", () => {
+    const client = new QueryClient();
+    const html = renderToStaticMarkup(
+      <QueryClientProvider client={client}>
+        <BlockElement
+          el={{
+            id: "carousel",
+            type: "gallery",
+            content: "",
+            order: 0,
+            config: { display: "carousel" },
+          }}
+        />
+      </QueryClientProvider>,
+    );
+    expect(html).toContain("Carousel placeholder");
+    expect(html).toContain("Choose gallery");
+    expect(html).not.toContain("Edit design");
+  });
+
+  it("renders a linked image collection as a carousel", () => {
+    const client = new QueryClient();
+    client.setQueryData(["media-collection", "photos"], {
+      items: [
+        {
+          id: "photo",
+          contentType: "image/jpeg",
+          publicUrl: "https://example.test/photo.jpg",
+          altText: "Photo",
+        },
+      ],
+    });
+    const html = renderToStaticMarkup(
+      <QueryClientProvider client={client}>
+        <BlockElement
+          el={{
+            id: "carousel",
+            type: "gallery",
+            content: "",
+            order: 0,
+            config: { display: "carousel", mediaCollectionId: "photos" },
+          }}
+        />
+      </QueryClientProvider>,
+    );
+    expect(html).toContain("photo.jpg");
+    expect(html).toContain('aria-label="Next"');
+    expect(html).toContain("Choose gallery");
+  });
+
+  it.each(["grid", "editorial", "masonry"] as const)(
+    "renders %s image composition with authored crops and captions",
+    (galleryLayout) => {
+      const html = renderToStaticMarkup(
+        <ImageGallery
+          images={Array.from({ length: 5 }, (_, i) => ({
+            id: String(i),
+            src: `/photo-${i}.jpg`,
+            caption: `Project ${i}`,
+          }))}
+          galleryLayout={galleryLayout}
+          imageAspect="portrait"
+          imageFit="contain"
+          focalX={20}
+          focalY={70}
+          showCaptions
+          columns={3}
+          mobileColumns={2}
+        />,
+      );
+      expect(html).toContain(`data-gallery-layout="${galleryLayout}"`);
+      expect(html).toContain("object-fit:contain");
+      expect(html).toContain("object-position:20% 70%");
+      expect(html).toContain("Project 0");
+      if (galleryLayout === "grid") expect(html).not.toContain("col-span-2");
+      if (galleryLayout === "editorial") expect(html).toContain("row-span-2");
+      if (galleryLayout === "masonry")
+        expect(html).toContain("break-inside-avoid");
+    },
+  );
+
+  it("renders preset gallery defaults while allowing explicit component overrides", () => {
+    const blueprint: SiteBlueprint = {
+      colours: {
+        primary: "#064e2a",
+        secondary: "#0891b2",
+        background: "#f0fdf4",
+        text: "#14532d",
+      },
+      typography: {
+        headingFont: "serif",
+        bodyFont: "sans-serif",
+        baseSize: "lg",
+        bodyLineHeight: 1.8,
+      },
+      header: {},
+      footer: {},
+      layout: {
+        maxWidth: "1180px",
+        sectionPadding: "py-20",
+        readingWidth: "60ch",
+      },
+      theme: {
+        galleryLayout: "masonry",
+        imageAspect: "natural",
+        cornerStyle: "sharp",
+        shadowStyle: "none",
+        density: "airy",
+      },
+    };
+    const client = new QueryClient();
+    const render = (config: Record<string, unknown>) =>
+      renderToStaticMarkup(
+        <QueryClientProvider client={client}>
+          <SiteDesignContext.Provider value={blueprint}>
+            <div style={blueprintToCssVariables(blueprint)}>
+              <BlockElement
+                el={{
+                  id: "gallery",
+                  type: "gallery",
+                  order: 0,
+                  content: "",
+                  config,
+                  list: {
+                    id: "photos",
+                    items: [
+                      {
+                        id: "photo",
+                        title: "Garden",
+                        content: null,
+                        mediaUrl: "/garden.jpg",
+                        position: 0,
+                      },
+                    ],
+                  },
+                }}
+              />
+            </div>
+          </SiteDesignContext.Provider>
+        </QueryClientProvider>,
+      );
+    const inherited = render({});
+    expect(inherited).toContain('data-gallery-layout="masonry"');
+    expect(inherited).toContain("--site-radius:0px");
+    expect(inherited).toContain("--site-base-size:1.125rem");
+    expect(inherited).toContain("--site-reading-width:60ch");
+    expect(render({ galleryLayout: "grid", imageFit: "contain" })).toContain(
+      'data-gallery-layout="grid"',
+    );
+    expect(render({ galleryLayout: "grid", imageFit: "contain" })).toContain(
+      "object-fit:contain",
+    );
+  });
+
+  it.each(["centered", "hamburger", "floating", "minimal"])(
+    "renders the %s header with a logo picker",
+    (style) => {
+      const site: SiteMetadata = {
+        id: "site",
+        name: "Business",
+        slug: "business",
+        description: null,
+        locale: "en",
+        locales: ["en"],
+        boilerplateKey: "react-starter",
+        homeSlug: "home",
+        publishedUrl: null,
+        publishedAt: null,
+        paymentsEnabled: false,
+        navigation: [{ label: "Home", title: "Home", slug: "home", path: "/" }],
+        blueprint: {
+          header: { style, hasLogo: true },
+          metadata: { title: "Business" },
+        } as SiteBlueprint,
+      };
+      const html = renderToStaticMarkup(
+        <MemoryRouter>
+          <SiteHeader site={site} />
+        </MemoryRouter>,
+      );
+      expect(html).toContain(`data-header-style="${style}"`);
+      expect(html).toContain("Logo placeholder");
+      expect(html).toContain("Choose logo");
+      if (style === "hamburger" || style === "minimal") {
+        expect(html).toContain('aria-label="Main" class="hidden"');
+      }
+    },
+  );
+});

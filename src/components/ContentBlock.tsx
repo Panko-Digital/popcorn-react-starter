@@ -45,11 +45,12 @@
 
 import { VideoPlayer } from "./VideoPlayer";
 import { EnhancedCollection } from "./EnhancedCollection";
-import { ImageGallery } from "./ImageGallery";
+import { ImageGallery, gallerySettings, galleryImageStyle } from "./ImageGallery";
+import { SiteDesignContext, componentDesignVariables } from "../lib/blueprint";
 import { Slideshow } from "./Slideshow";
 import { Carousel } from "./Carousel";
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 import { fetchMediaCollection, fetchPublicForm, submitPublicForm, previewSnapshot, FormSubmissionError } from "../lib/api";
 import { containsIframe } from "../lib/content-utils";
 import type { CMSBlock, CMSElement, CMSListItem, PublicForm } from "../lib/api";
@@ -72,7 +73,10 @@ function ElementText({ el }: { el: CMSElement }) {
   return (
     <p
       className={`${size} leading-relaxed`}
-      style={{ color: "var(--site-muted-foreground)" }}
+      style={{
+        color: "var(--site-muted-foreground)", lineHeight: "var(--site-body-leading)", maxWidth: "var(--site-reading-width)",
+        fontSize: el.weight === "hero" ? "calc(var(--site-base-size) * 1.25)" : el.weight === "tertiary" ? "calc(var(--site-base-size) * 0.875)" : "var(--site-base-size)",
+      }}
     >
       {el.content}
     </p>
@@ -104,7 +108,7 @@ function ElementHeading({
   return (
     <Tag
       className={`${size} font-semibold tracking-tight`}
-      style={{ fontFamily: "var(--site-heading-font)" }}
+      style={{ fontFamily: "var(--site-heading-font)", fontSize: isTop ? "var(--site-heading-size)" : "calc(var(--site-heading-size) * 0.7)", lineHeight: "var(--site-heading-leading)", textWrap: "balance" }}
     >
       {el.content}
     </Tag>
@@ -134,8 +138,8 @@ function ElementButton({ el }: { el: CMSElement }) {
     : "inline-flex items-center justify-center px-6 py-3 rounded-md font-medium border transition-colors";
 
   const style = isPrimary
-    ? { backgroundColor: "var(--site-primary)" }
-    : { borderColor: "var(--site-border)", color: "var(--site-text)" };
+    ? { backgroundColor: "var(--site-primary)", color: el.config?.textColour || "#fff", borderRadius: "var(--site-button-radius)" }
+    : { borderColor: "var(--site-border)", color: "var(--site-text)", borderRadius: "var(--site-button-radius)" };
 
   // A button with a link is a link; without one it is inert, so render a
   // non-interactive element rather than a button that does nothing.
@@ -166,7 +170,7 @@ function ElementLink({ el }: { el: CMSElement }) {
     <a
       href={href}
       className="underline underline-offset-2 hover:opacity-80"
-      style={{ color: "var(--site-primary)" }}
+      style={{ color: el.config?.textColour || "var(--site-primary)" }}
       {...(external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
     >
       {el.content}
@@ -184,14 +188,18 @@ function ElementCard({ el }: { el: CMSElement }) {
 
   return (
     <article
-      className="relative p-6 rounded-xl border h-full overflow-hidden"
+      className="site-card relative h-full overflow-hidden"
       style={{
         backgroundColor: "var(--site-card)",
         borderColor: "var(--site-border)",
       }}
     >
       {el.mediaUrl && (
-        <img src={el.mediaUrl} alt={el.content || ""} className="-mx-6 -mt-6 mb-4 w-[calc(100%+3rem)] max-w-none aspect-[4/3] object-cover" loading="lazy" />
+        <img src={el.mediaUrl} alt={el.content || ""} className="mb-4 max-w-none object-cover" style={{
+          ...galleryImageStyle(gallerySettings(el.config)),
+          borderRadius: 0, marginLeft: "calc(-1 * var(--site-card-padding))", marginTop: "calc(-1 * var(--site-card-padding))",
+          width: "calc(100% + 2 * var(--site-card-padding))",
+        }} loading="lazy" />
       )}
       {el.content && (
         <h3
@@ -341,17 +349,22 @@ function ElementHtml({ el }: { el: CMSElement }) {
 }
 
 function ElementImage({ el }: { el: CMSElement }) {
-  if (!el.mediaUrl) return null;
+  if (!el.mediaUrl) return previewSnapshot ? (
+    <div className="flex min-h-40 w-full items-center justify-center rounded-lg border-2 border-dashed p-6 text-sm">
+      Image placeholder{el.content ? `: ${el.content}` : ""}
+    </div>
+  ) : null;
   return (
     <figure className="w-full">
       <img
         src={el.mediaUrl}
         alt={el.caption || el.content || ""}
-        className="w-full rounded-lg object-cover"
+        className="w-full"
+        style={galleryImageStyle(gallerySettings(el.config, { imageAspect: "natural" }))}
         loading="lazy"
       />
-      {el.caption && (
-        <figcaption className="mt-2 text-sm text-gray-500 text-center italic">
+      {el.caption && el.config?.showCaptions !== false && (
+        <figcaption className="mt-2 text-sm text-center italic" style={{ color: "var(--site-muted-foreground)" }}>
           {el.caption}
         </figcaption>
       )}
@@ -441,6 +454,8 @@ function ElementList({ el }: { el: CMSElement }) {
 }
 
 function ElementGallery({ el }: { el: CMSElement }) {
+  const blueprint = useContext(SiteDesignContext);
+  const settings = gallerySettings(el.config, blueprint?.theme);
   const collectionId = el.config?.mediaCollectionId;
   const { data: collection, isLoading, isError } = useQuery({
     queryKey: ["media-collection", collectionId],
@@ -459,34 +474,43 @@ function ElementGallery({ el }: { el: CMSElement }) {
     items.length > 0 ? items : listItems.filter((i: any) => i.mediaUrl);
 
   if (imageItems.length === 0) {
-    return (
+    return previewSnapshot ? (
       <div className="p-6 border border-gray-200 rounded-lg text-center text-gray-500">
-        <p className="text-sm">Gallery images will appear here once added.</p>
+        <p className="text-sm">
+          {el.config?.display === "carousel" ? "Carousel" : el.config?.display === "slideshow" ? "Slideshow" : "Gallery"} placeholder — choose a collection to add images.
+        </p>
       </div>
-    );
+    ) : null;
   }
 
   const galleryImages = imageItems.map((item: any, idx: number) => ({
     id: item.id || item.mediaItemId || `img-${idx}`,
     src: item.publicUrl || item.url || item.mediaUrl || "",
     alt: item.altText || item.originalFilename || item.title || "",
-    wide: idx === 0 && imageItems.length > 3,
+    caption: item.caption || item.title || undefined,
   }));
 
   if (el.config?.display === "slideshow") {
-    return <Slideshow slides={galleryImages.map((image: { id: string; src: string; alt: string }) => ({
-      id: image.id, imageUrl: image.src, title: image.alt,
-    }))} />;
+    return <Slideshow slides={galleryImages.map((image: { id: string; src: string; alt: string; caption?: string }) => ({
+      id: image.id, imageUrl: image.src, alt: image.alt,
+      title: settings.showCaptions === false ? "" : image.caption || image.alt,
+    }))} imageSettings={settings} />;
+  }
+  if (el.config?.display === "carousel") {
+    return <Carousel items={galleryImages.map((image: { id: string; src: string; alt: string; caption?: string }) => ({
+      id: image.id, imageUrl: image.src, alt: image.alt,
+      title: settings.showCaptions === false ? "" : image.caption || image.alt,
+    }))} slidesPerView={settings.columns} imageSettings={settings} />;
   }
 
   return (
     <div className="w-full">
       {el.content && (
-        <h3 className="text-xl font-semibold text-gray-900 mb-4">
+        <h3 className="text-xl font-semibold mb-6" style={{ color: "var(--site-text)" }}>
           {el.content}
         </h3>
       )}
-      <ImageGallery images={galleryImages} columns={4} />
+      <ImageGallery images={galleryImages} {...settings} />
     </div>
   );
 }
@@ -793,7 +817,7 @@ function ElementContent({
     case "gallery":
       return <ElementGallery el={el} />;
     case "form":
-      return el.formId ? <ElementForm id={el.formId} config={el.config} /> : <p role="alert">This form is not configured.</p>;
+      return el.formId ? <ElementForm id={el.formId} config={el.config || undefined} /> : <p role="alert">This form is not configured.</p>;
     case "dynamic-content-reference":
       return <ElementDynamicContent el={el} />;
     // video-background is a full-screen decoration — use VideoBackground instead
@@ -809,14 +833,17 @@ function ElementContent({
 
 export function BlockElement({ el, asPageTitle = false }: { el: CMSElement; asPageTitle?: boolean }) {
   const content = <ElementContent el={el} asPageTitle={asPageTitle} />;
+  const style = componentDesignVariables(el.config);
   const editableMedia = ["image", "video", "gallery"].includes(el.type);
-  if (!previewSnapshot || !editableMedia) return content;
+  if (!previewSnapshot) return Object.keys(style).length ? <div style={style}>{content}</div> : content;
   const action = el.type === "gallery" ? "select-collection" : el.type === "video" ? "select-video" : "select-image";
   return (
-    <div className="relative w-full">
+    <div className={`group/element relative min-w-0 ${editableMedia ? "w-full" : ""}`} style={style} data-element-id={el.id}>
       {content}
+      {editableMedia && (
       <button
         type="button"
+        data-popcorn-control
         className="relative z-10 rounded border bg-white px-3 py-1 text-xs text-gray-800 shadow-sm"
         onClick={() => window.parent.postMessage({
           type: "popcorn-preview-action", action, elementId: el.id, altText: el.content,
@@ -824,6 +851,7 @@ export function BlockElement({ el, asPageTitle = false }: { el: CMSElement; asPa
       >
         {el.type === "gallery" ? "Choose gallery" : el.type === "video" ? "Change video" : "Change image"}
       </button>
+      )}
     </div>
   );
 }

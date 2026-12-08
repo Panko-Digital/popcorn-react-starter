@@ -7,7 +7,7 @@
 import { useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { Menu, X } from "lucide-react";
-import type { SiteMetadata } from "../lib/api";
+import { previewSnapshot, type SiteMetadata } from "../lib/api";
 
 interface SiteHeaderProps {
   site?: SiteMetadata;
@@ -25,6 +25,9 @@ export function SiteHeader({ site }: SiteHeaderProps) {
 
   const sticky = header.sticky !== false;
   const showBorder = header.borderBottom !== false;
+  const style = header.style || "horizontal";
+  const compact = style === "hamburger" || style === "minimal";
+  const centered = style === "centered";
 
   const isActive = (path: string, slug: string) =>
     `${location.pathname}${location.hash}` === path ||
@@ -32,7 +35,8 @@ export function SiteHeader({ site }: SiteHeaderProps) {
 
   return (
     <header
-      className={`${sticky ? "sticky top-0 z-40" : ""} ${header.blur ? "backdrop-blur" : ""}`}
+      data-header-style={style}
+      className={`${sticky ? "sticky top-0 z-40" : ""} ${header.blur ? "backdrop-blur" : ""} ${style === "floating" ? "mx-4 my-3 rounded-2xl shadow-lg" : ""}`}
       style={{
         backgroundColor: header.backgroundColour || "var(--site-background)",
         color: header.textColour || "var(--site-text)",
@@ -40,20 +44,33 @@ export function SiteHeader({ site }: SiteHeaderProps) {
       }}
     >
       <div
-        className="mx-auto w-full px-4 py-4 flex items-center justify-between gap-6"
+        className={`mx-auto w-full px-4 py-4 flex items-center gap-6 ${centered ? "flex-col justify-center" : "justify-between"}`}
         style={{ maxWidth: "var(--site-max-width)" }}
       >
+        <div className="flex items-center gap-2">
         <Link to="/" className="flex items-center gap-2 font-semibold text-lg shrink-0">
           {header.hasLogo && header.logoUrl ? (
             <img src={header.logoUrl} alt={brand} className="h-8 w-auto" />
+          ) : previewSnapshot && header.hasLogo ? (
+            <span className="inline-flex h-8 items-center rounded border border-dashed px-4 text-sm">Logo placeholder</span>
           ) : (
             <span style={{ fontFamily: "var(--site-heading-font)" }}>{brand}</span>
           )}
         </Link>
+        {previewSnapshot && (
+          <button type="button" className="rounded border bg-white px-3 py-1 text-xs text-gray-800"
+            onClick={() => window.parent.postMessage({
+              type: "popcorn-preview-action", action: "select-image", elementId: "logo",
+            }, "*")}
+          >
+            {header.logoUrl ? "Change logo" : "Choose logo"}
+          </button>
+        )}
+        </div>
 
         {navigation.length > 0 && (
           <>
-            <nav aria-label="Main" className="hidden md:block">
+            <nav aria-label="Main" className={compact ? "hidden" : "hidden md:block"}>
               <ul className="flex items-center gap-6 text-sm">
                 {navigation.map((item) => (
                   <li key={item.slug}>
@@ -76,7 +93,7 @@ export function SiteHeader({ site }: SiteHeaderProps) {
 
             <button
               type="button"
-              className="md:hidden p-2 -mr-2"
+              className={`${compact ? "" : "md:hidden"} p-2 -mr-2`}
               aria-expanded={open}
               aria-controls="site-mobile-nav"
               aria-label={open ? "Close menu" : "Open menu"}
@@ -92,7 +109,7 @@ export function SiteHeader({ site }: SiteHeaderProps) {
         <nav
           id="site-mobile-nav"
           aria-label="Main"
-          className="md:hidden px-4 pb-4"
+          className={`${compact ? "" : "md:hidden"} px-4 pb-4`}
           style={{ borderTop: "1px solid var(--site-border)" }}
         >
           <ul className="flex flex-col gap-1 pt-3">

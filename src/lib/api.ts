@@ -69,7 +69,7 @@ export interface CMSElement {
     caption?: string;
     formId?: string | null;
     /** Parsed JSON config stored on the element (e.g. { display, columns, overlayOpacity }) */
-    config?: Record<string, any>;
+    config?: Record<string, any> | null;
     list?: {
         id: string;
         items: CMSListItem[];
@@ -146,11 +146,24 @@ export interface SiteBlueprint {
         border?: string;
         accent?: string;
     };
-    theme?: Record<string, any>;
+    theme?: {
+        visualStyle?: string;
+        density?: "airy" | "balanced" | "compact";
+        cornerStyle?: "soft" | "rounded" | "sharp";
+        shadowStyle?: "soft" | "layered" | "dramatic" | "none";
+        buttonStyle?: "pill" | "rounded" | "sharp";
+        galleryLayout?: "grid" | "editorial" | "masonry";
+        galleryGap?: "compact" | "comfortable" | "spacious";
+        imageAspect?: "square" | "portrait" | "landscape" | "wide" | "natural";
+        [key: string]: unknown;
+    };
     typography: {
         headingFont: string;
         bodyFont: string;
         baseSize: string;
+        headingSize?: string;
+        headingLineHeight?: number;
+        bodyLineHeight?: number;
     };
     header: {
         style?: string;
@@ -175,6 +188,7 @@ export interface SiteBlueprint {
         maxWidth: string;
         sectionPadding: string;
         containerStyle?: string;
+        readingWidth?: string;
     };
     sections?: any[];
     metadata?: {

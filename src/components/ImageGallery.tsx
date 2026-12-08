@@ -10,26 +10,75 @@ export interface GalleryImage {
   wide?: boolean;
 }
 
-interface ImageGalleryProps {
-  images: GalleryImage[];
-  /** Columns on large screens (default 4) */
+export interface GallerySettings {
+  galleryLayout?: "grid" | "editorial" | "masonry";
   columns?: 2 | 3 | 4;
+  mobileColumns?: 1 | 2;
+  galleryGap?: "compact" | "comfortable" | "spacious";
+  imageAspect?: "square" | "portrait" | "landscape" | "wide" | "natural";
+  imageFit?: "cover" | "contain";
+  focalX?: number;
+  focalY?: number;
+  showCaptions?: boolean;
+  tileStyle?: "plain" | "outlined" | "shadowed";
+}
+
+interface ImageGalleryProps extends GallerySettings {
+  images: GalleryImage[];
   className?: string;
 }
 
+export function gallerySettings(config: Record<string, unknown> | null = {}, defaults: GallerySettings = {}): GallerySettings {
+  const settings = { ...defaults };
+  if (!config) return settings;
+  if (config.galleryLayout === "grid" || config.galleryLayout === "editorial" || config.galleryLayout === "masonry") settings.galleryLayout = config.galleryLayout;
+  if (config.columns === 2 || config.columns === 3 || config.columns === 4) settings.columns = config.columns;
+  if (config.mobileColumns === 1 || config.mobileColumns === 2) settings.mobileColumns = config.mobileColumns;
+  if (config.galleryGap === "compact" || config.galleryGap === "comfortable" || config.galleryGap === "spacious") settings.galleryGap = config.galleryGap;
+  if (config.imageAspect === "square" || config.imageAspect === "portrait" || config.imageAspect === "landscape" || config.imageAspect === "wide" || config.imageAspect === "natural") settings.imageAspect = config.imageAspect;
+  if (config.imageFit === "cover" || config.imageFit === "contain") settings.imageFit = config.imageFit;
+  if (typeof config.focalX === "number" && config.focalX >= 0 && config.focalX <= 100) settings.focalX = config.focalX;
+  if (typeof config.focalY === "number" && config.focalY >= 0 && config.focalY <= 100) settings.focalY = config.focalY;
+  if (typeof config.showCaptions === "boolean") settings.showCaptions = config.showCaptions;
+  if (config.tileStyle === "plain" || config.tileStyle === "outlined" || config.tileStyle === "shadowed") settings.tileStyle = config.tileStyle;
+  return settings;
+}
+
+export function galleryImageStyle(settings: GallerySettings) {
+  return {
+    objectFit: settings.imageFit || "cover",
+    objectPosition: `${settings.focalX ?? 50}% ${settings.focalY ?? 50}%`,
+    aspectRatio: aspects[settings.imageAspect || "landscape"],
+    borderRadius: "var(--site-radius)",
+  };
+}
 const colClasses: Record<number, string> = {
-  2: "grid-cols-2",
-  3: "grid-cols-2 sm:grid-cols-3",
-  4: "grid-cols-2 sm:grid-cols-3 lg:grid-cols-4",
+  1: "sm:grid-cols-1",
+  2: "sm:grid-cols-2",
+  3: "sm:grid-cols-2 lg:grid-cols-3",
+  4: "sm:grid-cols-2 lg:grid-cols-4",
 };
+const masonryClasses: Record<number, string> = { 1: "sm:columns-1", 2: "sm:columns-2", 3: "sm:columns-2 lg:columns-3", 4: "sm:columns-2 lg:columns-4" };
+const aspects = { square: "1 / 1", portrait: "3 / 4", landscape: "4 / 3", wide: "16 / 9", natural: "auto" };
+const gaps = { compact: "8px", comfortable: "16px", spacious: "24px" };
+export function galleryGapSize(value?: GallerySettings["galleryGap"]) { return value ? gaps[value] : "var(--site-gap)"; }
 
 /**
  * Responsive tiled image gallery with a keyboard-navigable lightbox.
- * The first item can be marked `wide` to span 2 columns as a feature image.
+ * Editorial composition is opt-in; uniform grids never emphasise an arbitrary image.
  */
 export function ImageGallery({
   images,
-  columns = 4,
+  columns = 3,
+  mobileColumns = 1,
+  galleryLayout = "grid",
+  galleryGap = "comfortable",
+  imageAspect = galleryLayout === "masonry" ? "natural" : "landscape",
+  imageFit = "cover",
+  focalX = 50,
+  focalY = 50,
+  showCaptions = false,
+  tileStyle = "plain",
   className = "",
 }: ImageGalleryProps) {
   const [lightboxIdx, setLightboxIdx] = useState<number | null>(null);
@@ -70,31 +119,46 @@ export function ImageGallery({
   }, [isOpen]);
 
   if (!images.length) return null;
+  const visibleColumns = Math.min(columns, images.length);
+  const editorial = galleryLayout === "editorial" && images.length > 1;
 
   return (
     <>
       <div
-        className={`grid ${colClasses[columns] ?? colClasses[4]} gap-2 ${className}`}
+        data-gallery-layout={galleryLayout}
+        className={`${galleryLayout === "masonry"
+          ? `${mobileColumns === 2 && images.length > 1 ? "columns-2" : "columns-1"} ${masonryClasses[visibleColumns]}`
+          : `grid ${mobileColumns === 2 && images.length > 1 ? "grid-cols-2" : "grid-cols-1"} ${colClasses[visibleColumns]}`} ${images.length === 1 ? "max-w-2xl mx-auto" : ""} ${className}`}
+        style={{ gap: gaps[galleryGap], ...(editorial && { gridAutoRows: "clamp(140px, 18vw, 220px)" }) }}
       >
         {images.map((img, idx) => (
           <button
             key={img.id}
             onClick={() => open(idx)}
-            className={`group relative overflow-hidden rounded-xl cursor-zoom-in focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 ${
-              img.wide ? "col-span-2 aspect-[2/1]" : "aspect-square"
+            className={`group relative block w-full overflow-hidden cursor-zoom-in ${galleryLayout === "masonry" ? "break-inside-avoid" : ""} ${
+              editorial && idx === 0 ? "sm:col-span-2 row-span-2" : galleryLayout === "grid" && img.wide ? "sm:col-span-2" : ""
             }`}
+            style={{
+              borderRadius: "var(--site-radius, 12px)",
+              border: tileStyle === "outlined" ? "1px solid var(--site-border, #e5e7eb)" : undefined,
+              boxShadow: tileStyle === "shadowed" ? "var(--site-raised-shadow, 0 8px 24px #0002)" : undefined,
+              backgroundColor: "var(--site-card, #fff)",
+              aspectRatio: editorial ? undefined : img.wide ? "2 / 1" : aspects[imageAspect],
+              marginBottom: galleryLayout === "masonry" ? gaps[galleryGap] : undefined,
+            }}
             aria-label={img.alt ?? `Open image ${idx + 1}`}
           >
             <img
               src={img.src}
               alt={img.alt ?? ""}
               loading="lazy"
-              className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
+              className={`w-full ${imageAspect === "natural" && !editorial ? "h-auto" : "h-full"} transition-transform duration-500 group-hover:scale-105`}
+              style={{ objectFit: imageFit, objectPosition: `${focalX}% ${focalY}%` }}
             />
             {/* Hover overlay */}
-            <div className="absolute inset-0 bg-black/0 group-hover:bg-black/35 transition-colors duration-300 flex items-end p-3">
+            <div className={`absolute inset-0 ${showCaptions && img.caption ? "bg-gradient-to-t from-black/70 via-transparent to-transparent" : "bg-black/0 group-hover:bg-black/35"} transition-colors duration-300 flex items-end p-4`}>
               {img.caption && (
-                <span className="text-white text-xs font-semibold opacity-0 translate-y-1.5 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-200">
+                <span className={`text-white text-sm font-medium ${showCaptions ? "" : "opacity-0 translate-y-1.5 group-hover:opacity-100 group-hover:translate-y-0"} transition-all duration-200`}>
                   {img.caption}
                 </span>
               )}
