@@ -1,11 +1,13 @@
 import useEmblaCarousel from "embla-carousel-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type CSSProperties } from "react";
+import { galleryImageStyle, galleryGapSize, type GallerySettings } from "./ImageGallery";
 
 export interface CarouselItem {
   id: string;
   title: string;
   description?: string;
   imageUrl?: string;
+  alt?: string;
   caption?: string;
   link?: string;
 }
@@ -15,6 +17,7 @@ interface CarouselProps {
   /** Number of slides visible at once on desktop (default 3) */
   slidesPerView?: number;
   className?: string;
+  imageSettings?: GallerySettings;
 }
 
 /**
@@ -25,7 +28,12 @@ export function Carousel({
   items,
   slidesPerView = 3,
   className = "",
+  imageSettings = {},
 }: CarouselProps) {
+  const trackStyle: CSSProperties & { "--slides-per-view": number; "--mobile-columns": number; "--site-gap"?: string } = {
+    gap: "var(--site-gap)", "--slides-per-view": slidesPerView, "--mobile-columns": imageSettings.mobileColumns || 1,
+    ...(imageSettings.galleryGap && { "--site-gap": galleryGapSize(imageSettings.galleryGap) }),
+  };
   const [emblaRef, emblaApi] = useEmblaCarousel({
     align: "start",
     loop: false,
@@ -55,12 +63,13 @@ export function Carousel({
   if (!items.length) return null;
 
   return (
-    <div className={`relative ${className}`}>
+    <div className={`relative ${className}`} data-gallery-display="carousel">
       {/* Prev button */}
       <button
         onClick={() => emblaApi?.scrollPrev()}
         disabled={!canScrollPrev}
         aria-label="Previous"
+        style={{ backgroundColor: "var(--site-card)", color: "var(--site-text)", borderColor: "var(--site-border)" }}
         className="absolute -left-4 top-1/2 -translate-y-1/2 z-10 w-9 h-9 flex items-center justify-center rounded-full bg-white shadow-md border border-gray-200 text-gray-700 disabled:opacity-30 hover:bg-gray-50 transition-colors"
       >
         <svg
@@ -77,29 +86,33 @@ export function Carousel({
 
       {/* Track */}
       <div className="overflow-hidden" ref={emblaRef}>
-        <div className="flex gap-5">
+        <div className="flex" style={trackStyle}>
           {items.map((item) => (
             <div
               key={item.id}
-              className="flex-none"
-              style={{
-                width: `calc((100% - ${(slidesPerView - 1) * 20}px) / ${slidesPerView})`,
-              }}
+              className="site-carousel-slide flex-none"
             >
-              <div className="rounded-2xl border border-gray-200 bg-white overflow-hidden shadow-sm hover:-translate-y-1 hover:shadow-lg transition-all duration-300 h-full flex flex-col">
+              <div className="site-card overflow-hidden h-full flex flex-col" style={{
+                padding: 0,
+                border: imageSettings.tileStyle === "plain" || imageSettings.tileStyle === "shadowed" ? "none" : undefined,
+                boxShadow: imageSettings.tileStyle === "shadowed" ? "var(--site-raised-shadow)" : imageSettings.tileStyle === "plain" || imageSettings.tileStyle === "outlined" ? "none" : undefined,
+              }}>
                 {item.imageUrl && (
                   <img
                     src={item.imageUrl}
-                    alt={item.title}
-                    className="w-full h-44 object-cover"
+                    alt={item.alt ?? item.title}
+                    className="w-full"
+                    style={galleryImageStyle(imageSettings)}
                   />
                 )}
-                <div className="p-5 flex flex-col flex-1">
+                {(item.title || item.description || item.caption || item.link) && <div className="flex flex-col flex-1" style={{ padding: "var(--site-card-padding)" }}>
+                  {item.title && (
                   <h3 className="font-semibold text-lg mb-2 leading-snug">
                     {item.title}
                   </h3>
+                  )}
                   {item.description && (
-                    <p className="text-sm text-gray-600 flex-1">
+                    <p className="text-sm flex-1" style={{ color: "var(--site-muted-foreground)" }}>
                       {item.description}
                     </p>
                   )}
@@ -112,6 +125,7 @@ export function Carousel({
                     <a
                       href={item.link}
                       className="mt-4 inline-flex items-center gap-1 text-sm font-medium text-blue-600 hover:underline"
+                      style={{ color: "var(--site-primary)" }}
                     >
                       View details
                       <svg
@@ -126,7 +140,7 @@ export function Carousel({
                       </svg>
                     </a>
                   )}
-                </div>
+                </div>}
               </div>
             </div>
           ))}
@@ -138,6 +152,7 @@ export function Carousel({
         onClick={() => emblaApi?.scrollNext()}
         disabled={!canScrollNext}
         aria-label="Next"
+        style={{ backgroundColor: "var(--site-card)", color: "var(--site-text)", borderColor: "var(--site-border)" }}
         className="absolute -right-4 top-1/2 -translate-y-1/2 z-10 w-9 h-9 flex items-center justify-center rounded-full bg-white shadow-md border border-gray-200 text-gray-700 disabled:opacity-30 hover:bg-gray-50 transition-colors"
       >
         <svg

@@ -9,7 +9,7 @@
  * The blueprint may also carry an explicit layout per section ref
  * (`blueprint.sections[].layout`); when present it wins over inference.
  */
-import type { CMSBlock, CMSElement, SiteBlueprint } from "../lib/api";
+import { previewSnapshot, type CMSBlock, type CMSElement, type SiteBlueprint } from "../lib/api";
 import { BlockElement } from "./ContentBlock";
 
 export type SectionLayout =
@@ -165,8 +165,22 @@ export function Section({ block, index, blueprint, isPageLead = false, pageSlug 
   const tinted = index % 2 === 1;
   const sectionStyle = {
     backgroundColor: sectionBlueprint?.backgroundColour || (tinted ? "var(--site-muted)" : undefined),
+    backgroundImage: sectionBlueprint?.backgroundImage ? `url(${JSON.stringify(sectionBlueprint.backgroundImage)})` : undefined,
+    backgroundSize: sectionBlueprint?.backgroundImage ? "cover" : undefined,
+    backgroundPosition: sectionBlueprint?.backgroundImage ? "center" : undefined,
     textAlign: sectionBlueprint?.textAlignment,
+    paddingBlock: sectionBlueprint?.padding || blueprint?.layout?.sectionPadding ? undefined : "var(--site-section-space)",
   };
+  const backgroundControl = previewSnapshot && (sectionBlueprint?.backgroundImagePlaceholder || sectionBlueprint?.backgroundImage) ? (
+    <button type="button" className="mb-4 rounded border border-dashed bg-white px-3 py-2 text-sm text-gray-800"
+      onClick={() => window.parent.postMessage({
+        type: "popcorn-preview-action", action: "select-background",
+        contentAreaId: block.id, sectionRef: block.ref,
+      }, "*")}
+    >
+      {sectionBlueprint.backgroundImage ? "Change background image" : "Choose background image"}
+    </button>
+  ) : null;
 
   const inner = (children: React.ReactNode) => (
     <section
@@ -175,7 +189,8 @@ export function Section({ block, index, blueprint, isPageLead = false, pageSlug 
       className={`${sectionBlueprint?.padding || blueprint?.layout?.sectionPadding || "py-14 md:py-20"} px-4`}
       style={sectionStyle}
     >
-      <div className="mx-auto w-full" style={{ maxWidth: "var(--site-max-width)" }}>
+      <div className="mx-auto w-full" style={{ maxWidth: blueprint?.layout?.containerStyle === "narrow" ? "var(--site-reading-width)" : "var(--site-max-width)" }}>
+        {backgroundControl}
         {children}
       </div>
     </section>
@@ -184,6 +199,21 @@ export function Section({ block, index, blueprint, isPageLead = false, pageSlug 
   const leadHeading = (el: CMSElement, i: number) => (
     <BlockElement key={el.id} el={el} asPageTitle={isPageLead && i === 0} />
   );
+
+  if (layout === "two-column" && parts.body.length > 0 && parts.media.length > 0) {
+    return inner(
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-10 items-center">
+        <div className="flex flex-col gap-4">
+          {parts.headings.map(leadHeading)}
+          {parts.body.map(el => <BlockElement key={el.id} el={el} />)}
+          {parts.ctas.map(el => <BlockElement key={el.id} el={el} />)}
+        </div>
+        <div className="flex flex-col gap-4">
+          {[...parts.media, ...parts.cards, ...parts.rest].map(el => <BlockElement key={el.id} el={el} />)}
+        </div>
+      </div>,
+    );
+  }
 
   switch (layout) {
     case "hero":
@@ -216,8 +246,9 @@ export function Section({ block, index, blueprint, isPageLead = false, pageSlug 
     case "hero-split": {
       const variant = sectionBlueprint?.heroVariant || "split-right";
       const stacked = variant === "centered" || variant === "stacked";
-      const fullBleed = variant === "full-bleed" && parts.media.some(el => el.type === "image" && el.mediaUrl);
       const image = parts.media.find(el => el.type === "image" && el.mediaUrl);
+      const backgroundImage = sectionBlueprint?.backgroundImage || image?.mediaUrl;
+      const fullBleed = variant === "full-bleed" && Boolean(backgroundImage);
       const fullHeight = sectionBlueprint?.heroFullHeight ? "min-h-screen" : "";
       const position = sectionBlueprint?.heroTextPosition || "center";
       const text = (
@@ -229,10 +260,10 @@ export function Section({ block, index, blueprint, isPageLead = false, pageSlug 
           </div>
         </div>
       );
-      if (fullBleed && image) {
+      if (fullBleed) {
         return (
           <section id={anchorId} aria-label={block.name} className={`relative overflow-hidden px-6 py-24 ${fullHeight}`}>
-            <img src={image.mediaUrl} alt={image.content || ""} className="absolute inset-0 w-full h-full object-cover" />
+            <img src={backgroundImage} alt={image?.content || ""} className="absolute inset-0 w-full h-full object-cover" />
             <div className="absolute inset-0 bg-black/60" />
             <div
               className={`relative mx-auto flex ${fullHeight} ${position.includes("bottom") ? "items-end" : position.includes("top") ? "items-start" : "items-center"} ${position.includes("left") ? "justify-start" : "justify-center text-center"}`}
@@ -241,7 +272,14 @@ export function Section({ block, index, blueprint, isPageLead = false, pageSlug 
               {text}
             </div>
             <div className="relative z-10">
-              <BlockElement el={{ ...image, type: "image", mediaUrl: undefined }} />
+              {backgroundControl}
+              {previewSnapshot && image && (
+                <button type="button" className="rounded border bg-white px-3 py-1 text-xs text-gray-800"
+                  onClick={() => window.parent.postMessage({
+                    type: "popcorn-preview-action", action: "select-image", elementId: image.id,
+                  }, "*")}
+                >Change image</button>
+              )}
               {parts.media.filter(el => el !== image).map(el => <BlockElement key={el.id} el={el} />)}
               {[...parts.cards, ...parts.rest].map(el => <BlockElement key={el.id} el={el} />)}
             </div>
@@ -285,14 +323,14 @@ export function Section({ block, index, blueprint, isPageLead = false, pageSlug 
             </div>
           )}
           {parts.cards.length > 0 && (
-            <div className={GRID_CLASS[columns] || GRID_CLASS[3]}>
+            <div className={GRID_CLASS[columns] || GRID_CLASS[3]} style={{ gap: "var(--site-gap)" }}>
               {parts.cards.map((el) => (
                 <BlockElement key={el.id} el={el} />
               ))}
             </div>
           )}
           {parts.media.length > 0 && (
-            <div className={GRID_CLASS[Math.min(columns, 3)] || GRID_CLASS[3]}>
+            <div className={GRID_CLASS[Math.min(columns, 3)] || GRID_CLASS[3]} style={{ gap: "var(--site-gap)" }}>
               {parts.media.map((el) => (
                 <BlockElement key={el.id} el={el} />
               ))}

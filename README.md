@@ -53,10 +53,47 @@ previews receive an authorised read-only content snapshot, without API keys or
 bearer tokens. Their configured forms are visible but submissions are disabled.
 Live sites load published content and submit forms to the public API.
 
+Builder previews show editable image and logo placeholders when media is missing.
+Image controls open the media picker; gallery, carousel and slideshow controls
+open the collection picker. A gallery uses `config.display: "carousel"` or
+`"slideshow"` to select those renderers, and `config.mediaCollectionId` to link
+uploaded images.
+
+Section blueprint entries support `layout`, `backgroundImage`, and
+`backgroundImagePlaceholder` (an editor-only picker slot). Two-column sections
+with text and media place them side by side. Header styles include horizontal,
+centered, hamburger, floating and minimal, with `hasLogo` and `logoUrl` controlling
+the brand image. Placeholders and picker controls are not rendered on live sites.
+
+### Image composition and design tokens
+
+Gallery configuration supports `galleryLayout` (`grid`, `editorial`, `masonry`),
+desktop `columns` (2/3/4), `mobileColumns` (1/2), and `galleryGap`
+(`compact`, `comfortable`, `spacious`). Editorial opts into a featured first
+image; normal grids never select a feature automatically. Single-image galleries
+use one centered column. Masonry uses CSS columns and retains DOM reading order.
+
+Images support `imageAspect` (`square`, `portrait`, `landscape`, `wide`, `natural`),
+`imageFit` (`cover`, `contain`), and `focalX`/`focalY` (0–100). `showCaptions`
+and `tileStyle` (`plain`, `outlined`, `shadowed`) control tile presentation.
+Editorial uses composition row heights instead of individual aspect ratios.
+Carousel and slideshow also consume crop/focal-point and caption settings.
+Carousel cards show one or two slides on mobile and configured columns on desktop.
+
+Blueprint theme tokens control density, corners, shadows and button shape;
+typography controls heading size/line height and body line height; layout controls
+content and reading widths. Cards and imagery use these tokens instead of fixed
+white surfaces/radii. Gallery settings in `theme` provide defaults, with explicit
+component settings taking precedence. Structural section layouts and explicit
+section padding remain author-controlled.
+
+Visual settings stored in element config apply to both previews and live sites.
+
 After editing this source in the Popcorn monorepo, run `npm run build` here
 before using the local API preview. The API Dockerfile builds and includes the
 same assets and sources; publish submodule changes and update the monorepo
-revision together.
+revision together. The builder must handle `select-background` preview actions
+and preserve element config when updating a gallery's collection.
 
 For deployment, run `npm run build` and serve `dist/`. Set the three VITE
 variables before building and rebuild when they change. Configure the host's

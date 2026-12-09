@@ -1,10 +1,12 @@
 import useEmblaCarousel from "embla-carousel-react";
 import Autoplay from "embla-carousel-autoplay";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { galleryImageStyle, type GallerySettings } from "./ImageGallery";
 
 export interface Slide {
   id: string;
   imageUrl: string;
+  alt?: string;
   title?: string;
   subtitle?: string;
   ctaLabel?: string;
@@ -18,6 +20,7 @@ interface SlideshowProps {
   /** Height class for the slide images (default "h-[480px]") */
   heightClass?: string;
   className?: string;
+  imageSettings?: GallerySettings;
 }
 
 /**
@@ -29,6 +32,7 @@ export function Slideshow({
   autoplayDelay = 4800,
   heightClass = "h-[480px]",
   className = "",
+  imageSettings = {},
 }: SlideshowProps) {
   const autoplay = useRef(
     Autoplay({ delay: autoplayDelay, stopOnInteraction: true }),
@@ -57,6 +61,8 @@ export function Slideshow({
   return (
     <div
       className={`relative overflow-hidden rounded-2xl bg-gray-900 ${className}`}
+      data-gallery-display="slideshow"
+      style={{ borderRadius: "var(--site-radius)" }}
     >
       <div className="overflow-hidden" ref={emblaRef}>
         <div className="flex">
@@ -64,8 +70,9 @@ export function Slideshow({
             <div key={slide.id} className="flex-none w-full min-w-0 relative">
               <img
                 src={slide.imageUrl}
-                alt={slide.title ?? ""}
-                className={`w-full ${heightClass} object-cover block`}
+                alt={slide.alt ?? slide.title ?? ""}
+                className={`w-full ${imageSettings.imageAspect ? "" : heightClass} object-cover block`}
+                style={{ ...galleryImageStyle(imageSettings), aspectRatio: imageSettings.imageAspect ? galleryImageStyle(imageSettings).aspectRatio : undefined }}
               />
               {(slide.title || slide.ctaLabel) && (
                 <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent px-8 py-6 text-white">
