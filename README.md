@@ -53,6 +53,13 @@ previews receive an authorised read-only content snapshot, without API keys or
 bearer tokens. Their configured forms are visible but submissions are disabled.
 Live sites load published content and submit forms to the public API.
 
+Preview CTAs navigate within the preview, including links to other pages and
+sections. When a CTA has no saved URL, its label is matched to existing pages or
+sections (for example, booking/contact, work/portfolio, and sign-up/registration).
+Quote CTAs prefer an existing quote page or section before a contact destination.
+Configured nested routes, query strings and section links are preserved. Explicit external
+links are preserved; no destination is invented when there is no matching content.
+
 Builder previews show editable image and logo placeholders when media is missing.
 Image controls open the media picker; gallery, carousel and slideshow controls
 open the collection picker. A gallery uses `config.display: "carousel"` or

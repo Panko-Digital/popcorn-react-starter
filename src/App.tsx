@@ -29,6 +29,7 @@ import { ErrorBoundary } from "./components/ErrorBoundary";
 import type { SiteMetadata } from "./lib/api";
 import { previewSnapshot } from "./lib/api";
 import { SplashPage } from "./pages/SplashPage";
+import { previewLinkTarget } from "./lib/preview-links";
 
 /**
  * Renders whichever page slug is in the URL.
@@ -150,11 +151,12 @@ function PreviewNavigation({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
   const handleClick = (event: MouseEvent<HTMLDivElement>) => {
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-    const anchor = (event.target as Element).closest("a");
+    const anchor = event.target instanceof Element ? event.target.closest("a") : null;
+    if (anchor?.hasAttribute("download") || (anchor?.target && anchor.target !== "_self")) return;
     const href = anchor?.getAttribute("href");
     if ((href?.startsWith("/") && !href.startsWith("//")) || href?.startsWith("#")) {
       event.preventDefault();
-      navigate(href);
+      navigate(previewSnapshot ? previewLinkTarget(href, previewSnapshot) || href : href);
     }
   };
   return <div onClick={handleClick}>{children}</div>;
