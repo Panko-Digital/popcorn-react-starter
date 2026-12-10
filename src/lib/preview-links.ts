@@ -17,6 +17,7 @@ export function previewLinkTarget(href: string, preview: Preview): string | unde
   const match = href.match(/^(?:\/([^/?#]*)|#([^?#]+))(?:#([^?#]+))?$/);
   if (!match) return undefined;
   const [, path, anchor, section] = match;
+  if (path === "" && section && (section === preview.site.homeSlug || preview.site.sectionSlugs?.includes(section))) return href;
   const slug = path || anchor;
   const page = preview.pages.find(page => page.slug === slug);
   if (page) return section ? `${pagePath(page, preview.site).split("#")[0]}#${section}` : pagePath(page, preview.site);
