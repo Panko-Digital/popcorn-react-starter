@@ -46,6 +46,11 @@ body {
   line-height: var(--site-body-leading);
 }
 
+a[href],
+button:not(:disabled) {
+  cursor: pointer;
+}
+
 h1,
 h2,
 h3,

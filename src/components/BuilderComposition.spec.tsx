@@ -11,10 +11,32 @@ import type { CMSBlock, SiteBlueprint, SiteMetadata } from "../lib/api";
 
 vi.mock("../lib/api", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../lib/api")>()),
-  previewSnapshot: {},
+  previewSnapshot: {
+    site: { homeSlug: "home", navigation: [], sectionSlugs: [] },
+    pages: [
+      { slug: "booking", title: "Appointments", blocks: [] },
+      { slug: "portfolio", title: "Our work", blocks: [] },
+      { slug: "register", title: "Registration", blocks: [] },
+      { slug: "request-quote", title: "Request a quote", blocks: [] },
+    ],
+  },
 }));
 
 describe("builder component composition", () => {
+  it.each([
+    ["Book an appointment", "/booking"],
+    ["View our work", "/portfolio"],
+    ["Sign up", "/register"],
+    ["Request a quote", "/request-quote"],
+  ])("renders %s as an interactive preview CTA", (content, href) => {
+    const html = renderToStaticMarkup(
+      <BlockElement el={{ id: "cta", type: "button", content, order: 0, config: null }} />,
+    );
+    expect(html).toContain(`<a href="${href}"`);
+    expect(html).toContain("cursor-pointer");
+    expect(html).not.toContain("<span");
+  });
+
   const block: CMSBlock = {
     id: "intro",
     ref: "intro",
