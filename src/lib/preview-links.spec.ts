@@ -82,4 +82,12 @@ describe("preview CTA destinations", () => {
     expect(previewCtaHref({ ...element("View our work"), type: "link", config: { href: "/portfolio", link: "/booking" } }, preview)).toBe("/portfolio");
     expect(previewCtaHref(element("Book an appointment", "/portfolio?project=1"), preview)).toBe("/portfolio?project=1");
   });
+
+  it("normalizes authored destinations before resolving preview routes", () => {
+    expect(previewCtaHref(element("View our work", "portfolio#selected-projects"), preview)).toBe("/portfolio#selected-projects");
+    expect(previewCtaHref(element("Book an appointment", "booking"), preview)).toBe("/booking");
+    expect(previewCtaHref(element("Visit", "www.example.com"), preview)).toBe("https://www.example.com");
+    expect(previewCtaHref(element("View our work", "javascript:alert(1)"), preview)).toBeUndefined();
+    expect(previewCtaHref(element("Visit", "contact"))).toBe("/contact");
+  });
 });

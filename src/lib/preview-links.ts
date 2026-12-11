@@ -1,4 +1,5 @@
 import type { CMSPage, CMSElement, SiteMetadata } from "./api";
+import { resolveHref } from "./content-utils";
 
 type Preview = { site: SiteMetadata; pages: CMSPage[] };
 
@@ -31,9 +32,9 @@ export function previewCtaHref(el: CMSElement, preview?: Preview): string | unde
   const raw = el.type === "link"
     ? el.config?.href || el.config?.link || el.config?.url
     : el.config?.link || el.config?.href || el.config?.url;
-  const href = typeof raw === "string" ? raw.trim() : "";
-  if (href && !/^(https?:\/\/|\/|#|mailto:|tel:)/i.test(href)) return undefined;
-  if (!preview) return href || undefined;
+  const href = resolveHref(raw);
+  if (typeof raw === "string" && raw.trim() && !href) return undefined;
+  if (!preview) return href;
   if (href) {
     const target = previewLinkTarget(href, preview);
     if (target) return target;

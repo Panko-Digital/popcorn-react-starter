@@ -37,6 +37,15 @@ describe("builder component composition", () => {
     expect(html).not.toContain("<span");
   });
 
+  it("renders normalized authored links in preview", () => {
+    const html = renderToStaticMarkup(<>
+      <BlockElement el={{ id: "cta", type: "button", content: "View our work", order: 0, config: { link: "portfolio" } }} />
+      <BlockElement el={{ id: "link", type: "link", content: "Book", order: 1, config: { href: "booking" } }} />
+    </>);
+    expect(html).toContain('href="/portfolio"');
+    expect(html).toContain('href="/booking"');
+  });
+
   const block: CMSBlock = {
     id: "intro",
     ref: "intro",

@@ -32,6 +32,17 @@ describe("art starter public content", () => {
     }
   });
 
+  it("renders bare-slug CTA destinations as followable links", () => {
+    const html = renderToStaticMarkup(<>
+      <BlockElement el={{ id: "quote", type: "button", content: "Request a quote", order: 0, config: { link: "contact" } }} />
+      <BlockElement el={{ id: "work", type: "button", content: "See our work", order: 1, config: { link: "our-work#gallery" } }} />
+      <BlockElement el={{ id: "unsafe", type: "button", content: "Unsafe", order: 2, config: { link: "javascript:alert(1)" } }} />
+    </>);
+    expect(html).toContain('href="/contact"');
+    expect(html).toContain('href="/our-work#gallery"');
+    expect(html).not.toContain("javascript:");
+  });
+
   it("preserves authored CTA destinations and collection card content", () => {
     const html = renderToStaticMarkup(<>
       <BlockElement el={{ id: "cta", type: "button", content: "Enquire", order: 0, config: { link: "/contact" } }} />

@@ -52,7 +52,7 @@ import { Carousel } from "./Carousel";
 import { useQuery } from "@tanstack/react-query";
 import { useContext, useEffect, useState } from "react";
 import { fetchMediaCollection, fetchPublicForm, submitPublicForm, previewSnapshot, FormSubmissionError } from "../lib/api";
-import { containsIframe } from "../lib/content-utils";
+import { containsIframe, resolveHref } from "../lib/content-utils";
 import { previewCtaHref } from "../lib/preview-links";
 import type { CMSBlock, CMSElement, CMSListItem, PublicForm } from "../lib/api";
 
@@ -157,9 +157,9 @@ function ElementButton({ el }: { el: CMSElement }) {
 function ElementLink({ el }: { el: CMSElement }) {
   if (!el.content) return null;
 
-  const rawHref = previewSnapshot ? previewCtaHref(el, previewSnapshot) || "#" : el.config?.href || el.config?.link || "#";
-  const isSafe = /^(https?:\/\/|\/|#|mailto:|tel:)/.test(String(rawHref));
-  const href = isSafe ? String(rawHref) : "#";
+  const href = (previewSnapshot
+    ? previewCtaHref(el, previewSnapshot)
+    : resolveHref(el.config?.href || el.config?.link)) || "#";
   const external = Boolean(el.config?.external);
 
   return (
@@ -177,10 +177,7 @@ function ElementLink({ el }: { el: CMSElement }) {
 function ElementCard({ el }: { el: CMSElement }) {
   const description = el.config?.description;
   if (!el.content && !description) return null;
-  const href =
-    typeof el.config?.href === "string" && /^(https?:\/\/|\/|#|mailto:|tel:)/.test(el.config.href)
-      ? el.config.href
-      : undefined;
+  const href = resolveHref(el.config?.href);
 
   return (
     <article
