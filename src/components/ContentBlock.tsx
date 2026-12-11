@@ -53,6 +53,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useContext, useEffect, useState } from "react";
 import { fetchMediaCollection, fetchPublicForm, submitPublicForm, previewSnapshot, FormSubmissionError } from "../lib/api";
 import { containsIframe, resolveHref } from "../lib/content-utils";
+import { previewCtaHref } from "../lib/preview-links";
 import type { CMSBlock, CMSElement, CMSListItem, PublicForm } from "../lib/api";
 
 // ─── Element renderers ────────────────────────────────────────────────────────
@@ -126,7 +127,7 @@ function ElementButton({ el }: { el: CMSElement }) {
     el.config?.style === "primary" ||
     el.config?.variant === "primary";
 
-  const href = resolveHref(el.config?.link || el.config?.href || el.config?.url);
+  const href = previewCtaHref(el, previewSnapshot);
 
   const className = isPrimary
     ? "inline-flex items-center justify-center px-7 py-3.5 rounded-md font-medium text-white transition-opacity hover:opacity-90"
@@ -140,7 +141,7 @@ function ElementButton({ el }: { el: CMSElement }) {
   // non-interactive element rather than a button that does nothing.
   if (href) {
     return (
-      <a href={href} className={className} style={style}>
+      <a href={href} className={`${className} cursor-pointer`} style={style}>
         {el.content}
       </a>
     );
@@ -156,7 +157,9 @@ function ElementButton({ el }: { el: CMSElement }) {
 function ElementLink({ el }: { el: CMSElement }) {
   if (!el.content) return null;
 
-  const href = resolveHref(el.config?.href || el.config?.link) || "#";
+  const href = (previewSnapshot
+    ? previewCtaHref(el, previewSnapshot)
+    : resolveHref(el.config?.href || el.config?.link)) || "#";
   const external = Boolean(el.config?.external);
 
   return (
