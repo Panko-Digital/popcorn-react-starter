@@ -52,7 +52,7 @@ import { Carousel } from "./Carousel";
 import { useQuery } from "@tanstack/react-query";
 import { useContext, useEffect, useState } from "react";
 import { fetchMediaCollection, fetchPublicForm, submitPublicForm, previewSnapshot, FormSubmissionError } from "../lib/api";
-import { containsIframe } from "../lib/content-utils";
+import { containsIframe, resolveHref } from "../lib/content-utils";
 import type { CMSBlock, CMSElement, CMSListItem, PublicForm } from "../lib/api";
 
 // ─── Element renderers ────────────────────────────────────────────────────────
@@ -126,12 +126,7 @@ function ElementButton({ el }: { el: CMSElement }) {
     el.config?.style === "primary" ||
     el.config?.variant === "primary";
 
-  const rawHref = el.config?.link || el.config?.href || el.config?.url;
-  const href =
-    typeof rawHref === "string" &&
-    /^(https?:\/\/|\/|#|mailto:|tel:)/.test(rawHref)
-      ? rawHref
-      : undefined;
+  const href = resolveHref(el.config?.link || el.config?.href || el.config?.url);
 
   const className = isPrimary
     ? "inline-flex items-center justify-center px-7 py-3.5 rounded-md font-medium text-white transition-opacity hover:opacity-90"
@@ -161,9 +156,7 @@ function ElementButton({ el }: { el: CMSElement }) {
 function ElementLink({ el }: { el: CMSElement }) {
   if (!el.content) return null;
 
-  const rawHref = el.config?.href || el.config?.link || "#";
-  const isSafe = /^(https?:\/\/|\/|#|mailto:|tel:)/.test(String(rawHref));
-  const href = isSafe ? String(rawHref) : "#";
+  const href = resolveHref(el.config?.href || el.config?.link) || "#";
   const external = Boolean(el.config?.external);
 
   return (
@@ -181,10 +174,7 @@ function ElementLink({ el }: { el: CMSElement }) {
 function ElementCard({ el }: { el: CMSElement }) {
   const description = el.config?.description;
   if (!el.content && !description) return null;
-  const href =
-    typeof el.config?.href === "string" && /^(https?:\/\/|\/|#|mailto:|tel:)/.test(el.config.href)
-      ? el.config.href
-      : undefined;
+  const href = resolveHref(el.config?.href);
 
   return (
     <article
