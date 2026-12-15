@@ -298,7 +298,7 @@ describe("builder component composition", () => {
     );
   });
 
-  it.each(["centered", "hamburger", "floating", "minimal"])(
+  it.each(["horizontal", "centered", "hamburger", "floating", "minimal"])(
     "renders the %s header with a logo picker",
     (style) => {
       const site: SiteMetadata = {
@@ -313,9 +313,13 @@ describe("builder component composition", () => {
         publishedUrl: null,
         publishedAt: null,
         paymentsEnabled: false,
-        navigation: [{ label: "Home", title: "Home", slug: "home", path: "/" }],
+        navigation: [
+          { label: "Home", title: "Home", slug: "home", path: "/" },
+          { label: "About", title: "About", slug: "about", path: "/about" },
+        ],
         blueprint: {
-          header: { style, hasLogo: true },
+          colours: { primary: "#064e2a" },
+          header: { style, hasLogo: true, backgroundColour: "#064e2a", textColour: "#ffffff" },
           metadata: { title: "Business" },
         } as SiteBlueprint,
       };
@@ -327,6 +331,10 @@ describe("builder component composition", () => {
       expect(html).toContain(`data-header-style="${style}"`);
       expect(html).toContain("Logo placeholder");
       expect(html).toContain("Choose logo");
+      expect(html).toMatch(/<a[^>]*aria-current="page"[^>]*class="site-nav-link"[^>]*>Home<\/a>/);
+      expect(html).toMatch(/<a[^>]*class="site-nav-link"[^>]*href="\/about"[^>]*>About<\/a>/);
+      expect(html).not.toContain("var(--site-primary)");
+      expect(html).not.toContain("opacity-70");
       if (style === "hamburger" || style === "minimal") {
         expect(html).toContain('aria-label="Main" class="hidden"');
       }

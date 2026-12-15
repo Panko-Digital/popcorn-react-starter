@@ -74,6 +74,26 @@ h6 {
   border-radius: var(--site-button-radius);
 }
 
+/* Navigation states keep the header's readable foreground, not the brand colour. */
+.site-nav-link {
+  color: inherit;
+  text-underline-offset: 0.3em;
+}
+
+.site-nav-link:is([aria-current="page"], :hover, :active, :focus-visible) {
+  color: inherit;
+  text-decoration-line: underline;
+  text-decoration-thickness: 2px;
+}
+
+.site-nav-link[aria-current="page"] {
+  font-weight: 600;
+}
+
+.site-nav-link:focus-visible {
+  outline-color: currentColor;
+}
+
 .site-carousel-slide { width: calc((100% - (var(--mobile-columns, 1) - 1) * var(--site-gap)) / var(--mobile-columns, 1)); min-width: 0; }
 @media (min-width: 640px) {
   .site-carousel-slide { width: calc((100% - var(--site-gap)) / 2); }
