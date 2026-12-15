@@ -77,12 +77,7 @@ export function SiteHeader({ site }: SiteHeaderProps) {
                     <Link
                       to={item.path}
                       aria-current={isActive(item.path, item.slug) ? "page" : undefined}
-                      className="hover:opacity-70 transition-opacity"
-                      style={
-                        isActive(item.path, item.slug)
-                          ? { color: "var(--site-primary)", fontWeight: 500 }
-                          : undefined
-                      }
+                      className="site-nav-link"
                     >
                       {item.label}
                     </Link>
@@ -119,7 +114,7 @@ export function SiteHeader({ site }: SiteHeaderProps) {
                   to={item.path}
                   onClick={() => setOpen(false)}
                   aria-current={isActive(item.path, item.slug) ? "page" : undefined}
-                  className="block py-2 text-sm"
+                  className="site-nav-link block py-2 text-sm"
                 >
                   {item.label}
                 </Link>
