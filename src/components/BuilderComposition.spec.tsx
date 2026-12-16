@@ -115,6 +115,35 @@ describe("builder component composition", () => {
     expect(html).toContain("Our business");
   });
 
+  it("centers reading-width text within a centered single-column section", () => {
+    const html = renderToStaticMarkup(
+      <Section block={{ ...block, elements: [block.elements[0]] }} index={1}
+        blueprint={{ sections: [{ ref: "intro", layout: "single-column", textAlignment: "center" }] } as SiteBlueprint} />,
+    );
+    expect(html).toContain("site-align-center");
+    expect(html).toContain("site-element-text");
+    expect(html).toContain("text-align:center");
+  });
+
+  it("renders shuffled two-column media positions and stacked layouts", () => {
+    const render = (section: object) => renderToStaticMarkup(
+      <Section block={block} index={0} blueprint={{ sections: [{ ref: "intro", layout: "two-column", ...section }] } as SiteBlueprint} />,
+    );
+    expect(render({ mediaLayout: "split", mediaPosition: "left" })).toContain("md:order-2");
+    const stacked = render({ mediaLayout: "stacked" });
+    expect(stacked).toContain("flex flex-col gap-10");
+    expect(stacked).not.toContain("md:grid-cols-2");
+  });
+
+  it("keeps existing hero sections centered and allows shuffled heroes to align left", () => {
+    const render = (section: object) => renderToStaticMarkup(
+      <Section block={{ ...block, elements: [block.elements[0]] }} index={0}
+        blueprint={{ sections: [{ ref: "intro", layout: "hero", textAlignment: "left", ...section }] } as SiteBlueprint} />,
+    );
+    expect(render({})).toContain("items-center text-center mx-auto");
+    expect(render({ contentAlignment: "left" })).toContain("items-start text-left");
+  });
+
   it("shows a full-bleed blueprint background without an extra image placeholder", () => {
     const html = renderToStaticMarkup(
       <Section

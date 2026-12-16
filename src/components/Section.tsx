@@ -160,6 +160,10 @@ export function Section({ block, index, blueprint, isPageLead = false, pageSlug 
   const sectionBlueprint = blueprint?.sections?.find(section => section.ref === block.ref);
   const parts = partition(elements);
   const anchorId = block.ref === pageSlug ? undefined : block.ref || undefined;
+  const centered = layout === "hero" || layout === "cta"
+    ? sectionBlueprint?.contentAlignment !== "left"
+    : sectionBlueprint?.textAlignment === "center" ||
+      (layout === "hero-split" && ["centered", "stacked"].includes(sectionBlueprint?.heroVariant));
 
   // Alternate surface tint to separate stacked sections without a blueprint.
   const tinted = index % 2 === 1;
@@ -186,7 +190,7 @@ export function Section({ block, index, blueprint, isPageLead = false, pageSlug 
     <section
       id={anchorId}
       aria-label={block.name || block.ref || undefined}
-      className={`${sectionBlueprint?.padding || blueprint?.layout?.sectionPadding || "py-14 md:py-20"} px-4`}
+      className={`${sectionBlueprint?.padding || blueprint?.layout?.sectionPadding || "py-14 md:py-20"} px-4 ${centered ? "site-align-center" : ""}`}
       style={sectionStyle}
     >
       <div className="mx-auto w-full" style={{ maxWidth: blueprint?.layout?.containerStyle === "narrow" ? "var(--site-reading-width)" : "var(--site-max-width)" }}>
@@ -202,13 +206,13 @@ export function Section({ block, index, blueprint, isPageLead = false, pageSlug 
 
   if (layout === "two-column" && parts.body.length > 0 && parts.media.length > 0) {
     return inner(
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-10 items-center">
-        <div className="flex flex-col gap-4">
+      <div className={`${sectionBlueprint?.mediaLayout === "stacked" ? "flex flex-col" : "grid grid-cols-1 md:grid-cols-2"} gap-10 items-center`}>
+        <div className={`w-full flex flex-col gap-4 ${sectionBlueprint?.mediaLayout !== "stacked" && sectionBlueprint?.mediaPosition === "left" ? "md:order-2" : ""}`}>
           {parts.headings.map(leadHeading)}
           {parts.body.map(el => <BlockElement key={el.id} el={el} />)}
           {parts.ctas.map(el => <BlockElement key={el.id} el={el} />)}
         </div>
-        <div className="flex flex-col gap-4">
+        <div className="w-full flex flex-col gap-4">
           {[...parts.media, ...parts.cards, ...parts.rest].map(el => <BlockElement key={el.id} el={el} />)}
         </div>
       </div>,
@@ -218,13 +222,13 @@ export function Section({ block, index, blueprint, isPageLead = false, pageSlug 
   switch (layout) {
     case "hero":
       return inner(
-        <div className="flex flex-col items-center text-center gap-5 max-w-3xl mx-auto">
+        <div className={`flex flex-col gap-5 max-w-3xl ${centered ? "items-center text-center mx-auto" : "items-start text-left"}`}>
           {parts.headings.map(leadHeading)}
           {parts.body.map((el) => (
             <BlockElement key={el.id} el={el} />
           ))}
           {parts.ctas.length > 0 && (
-            <div className="flex flex-wrap gap-3 justify-center mt-2">
+            <div className={`flex flex-wrap gap-3 mt-2 ${centered ? "justify-center" : ""}`}>
               {parts.ctas.map((el) => (
                 <BlockElement key={el.id} el={el} />
               ))}
@@ -262,7 +266,7 @@ export function Section({ block, index, blueprint, isPageLead = false, pageSlug 
       );
       if (fullBleed) {
         return (
-          <section id={anchorId} aria-label={block.name} className={`relative overflow-hidden px-6 py-24 ${fullHeight}`}>
+          <section id={anchorId} aria-label={block.name} className={`relative overflow-hidden px-6 py-24 ${fullHeight} ${!position.includes("left") ? "site-align-center" : ""}`}>
             <img src={backgroundImage} alt={image?.content || ""} className="absolute inset-0 w-full h-full object-cover" />
             <div className="absolute inset-0 bg-black/60" />
             <div
@@ -315,7 +319,7 @@ export function Section({ block, index, blueprint, isPageLead = false, pageSlug 
       return inner(
         <div className="flex flex-col gap-8">
           {(parts.headings.length > 0 || parts.body.length > 0) && (
-            <div className="flex flex-col gap-3 max-w-3xl">
+            <div className={`flex flex-col gap-3 max-w-3xl ${centered ? "mx-auto" : ""}`}>
               {parts.headings.map(leadHeading)}
               {parts.body.map((el) => (
                 <BlockElement key={el.id} el={el} />
@@ -340,7 +344,7 @@ export function Section({ block, index, blueprint, isPageLead = false, pageSlug 
             <BlockElement key={el.id} el={el} />
           ))}
           {parts.ctas.length > 0 && (
-            <div className="flex flex-wrap gap-3">
+            <div className={`flex flex-wrap gap-3 ${centered ? "justify-center" : ""}`}>
               {parts.ctas.map((el) => (
                 <BlockElement key={el.id} el={el} />
               ))}
@@ -399,7 +403,7 @@ export function Section({ block, index, blueprint, isPageLead = false, pageSlug 
         <div className="flex flex-col gap-8">
           {parts.headings.map(leadHeading)}
           {parts.body.length > 0 && (
-            <div className="max-w-3xl flex flex-col gap-3">
+            <div className={`max-w-3xl flex flex-col gap-3 ${centered ? "mx-auto" : ""}`}>
               {parts.body.map((el) => (
                 <BlockElement key={el.id} el={el} />
               ))}
@@ -411,7 +415,7 @@ export function Section({ block, index, blueprint, isPageLead = false, pageSlug 
             ))}
           </div>
           {parts.ctas.length > 0 && (
-            <div className="flex flex-wrap gap-3">
+            <div className={`flex flex-wrap gap-3 ${centered ? "justify-center" : ""}`}>
               {parts.ctas.map((el) => (
                 <BlockElement key={el.id} el={el} />
               ))}
@@ -423,13 +427,13 @@ export function Section({ block, index, blueprint, isPageLead = false, pageSlug 
 
     case "cta":
       return inner(
-        <div className="flex flex-col items-center text-center gap-4 max-w-2xl mx-auto">
+        <div className={`flex flex-col gap-4 max-w-2xl ${centered ? "items-center text-center mx-auto" : "items-start text-left"}`}>
           {parts.headings.map(leadHeading)}
           {parts.body.map((el) => (
             <BlockElement key={el.id} el={el} />
           ))}
           {parts.ctas.length > 0 && (
-            <div className="flex flex-wrap gap-3 justify-center mt-2">
+            <div className={`flex flex-wrap gap-3 mt-2 ${centered ? "justify-center" : ""}`}>
               {parts.ctas.map((el) => (
                 <BlockElement key={el.id} el={el} />
               ))}

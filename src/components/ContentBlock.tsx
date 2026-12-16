@@ -73,7 +73,7 @@ function ElementText({ el }: { el: CMSElement }) {
         : "text-base md:text-lg";
   return (
     <p
-      className={`${size} leading-relaxed`}
+      className={`site-element-text ${size} leading-relaxed`}
       style={{
         color: "var(--site-muted-foreground)", lineHeight: "var(--site-body-leading)", maxWidth: "var(--site-reading-width)",
         fontSize: el.weight === "hero" ? "calc(var(--site-base-size) * 1.25)" : el.weight === "tertiary" ? "calc(var(--site-base-size) * 0.875)" : "var(--site-base-size)",

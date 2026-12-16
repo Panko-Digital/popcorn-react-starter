@@ -74,6 +74,10 @@ h6 {
   border-radius: var(--site-button-radius);
 }
 
+.site-align-center .site-element-text {
+  margin-inline: auto;
+}
+
 /* Navigation states keep the header's readable foreground, not the brand colour. */
 .site-nav-link {
   color: inherit;
