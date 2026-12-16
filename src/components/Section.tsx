@@ -154,10 +154,10 @@ interface SectionProps {
 
 export function Section({ block, index, blueprint, isPageLead = false, pageSlug }: SectionProps) {
   const elements = [...(block.elements || [])].sort((a, b) => a.order - b.order);
-  if (elements.length === 0) return null;
+  const sectionBlueprint = blueprint?.sections?.find(section => section.ref === block.ref);
+  if (elements.length === 0 && !sectionBlueprint?.backgroundImage && !(previewSnapshot && sectionBlueprint?.backgroundImagePlaceholder)) return null;
 
   const layout = blueprintLayoutFor(block, blueprint) || inferSectionLayout(block, index);
-  const sectionBlueprint = blueprint?.sections?.find(section => section.ref === block.ref);
   const parts = partition(elements);
   const anchorId = block.ref === pageSlug ? undefined : block.ref || undefined;
   const centered = layout === "hero" || layout === "cta"
@@ -167,30 +167,55 @@ export function Section({ block, index, blueprint, isPageLead = false, pageSlug 
 
   // Alternate surface tint to separate stacked sections without a blueprint.
   const tinted = index % 2 === 1;
+  const hasBackground = Boolean(sectionBlueprint?.backgroundImage);
+  const fullBleedImage = layout === "hero-split" && sectionBlueprint?.heroVariant === "full-bleed"
+    ? sectionBlueprint?.backgroundImage || parts.media.find(el => el.type === "image" && el.mediaUrl)?.mediaUrl
+    : undefined;
+  const treatment = ["dark", "light", "gradient", "none"].includes(sectionBlueprint?.backgroundTreatment)
+    ? sectionBlueprint.backgroundTreatment : "dark";
+  const hasContent = elements.some(el => !MEDIA_TYPES.includes(el.type));
+  const protectText = hasContent && (hasBackground || fullBleedImage) && treatment !== "none";
+  const overlay = !protectText ? undefined : treatment === "light"
+    ? "linear-gradient(rgba(255,255,255,0.9), rgba(255,255,255,0.9))"
+    : treatment === "gradient"
+      ? "linear-gradient(90deg, rgba(0,0,0,0.94), rgba(0,0,0,0.8))"
+      : "linear-gradient(rgba(0,0,0,0.8), rgba(0,0,0,0.8))";
+  const foreground = treatment === "light" ? "#111111" : "#ffffff";
   const sectionStyle = {
     backgroundColor: sectionBlueprint?.backgroundColour || (tinted ? "var(--site-muted)" : undefined),
-    backgroundImage: sectionBlueprint?.backgroundImage ? `url(${JSON.stringify(sectionBlueprint.backgroundImage)})` : undefined,
+    backgroundImage: hasBackground ? [overlay, `url(${JSON.stringify(sectionBlueprint.backgroundImage)})`].filter(Boolean).join(", ") : undefined,
     backgroundSize: sectionBlueprint?.backgroundImage ? "cover" : undefined,
     backgroundPosition: sectionBlueprint?.backgroundImage ? "center" : undefined,
     textAlign: sectionBlueprint?.textAlignment,
     paddingBlock: sectionBlueprint?.padding || blueprint?.layout?.sectionPadding ? undefined : "var(--site-section-space)",
-  };
-  const backgroundControl = previewSnapshot && (sectionBlueprint?.backgroundImagePlaceholder || sectionBlueprint?.backgroundImage) ? (
-    <button type="button" className="mb-4 rounded border border-dashed bg-white px-3 py-2 text-sm text-gray-800"
-      onClick={() => window.parent.postMessage({
-        type: "popcorn-preview-action", action: "select-background",
-        contentAreaId: block.id, sectionRef: block.ref,
-      }, "*")}
-    >
-      {sectionBlueprint.backgroundImage ? "Change background image" : "Choose background image"}
-    </button>
+    ...(protectText ? { color: foreground, "--site-image-foreground": foreground } : {}),
+  } as React.CSSProperties;
+  const backgroundControl = previewSnapshot && (sectionBlueprint?.backgroundImagePlaceholder || hasBackground || fullBleedImage) ? (
+    <div className="relative z-10 mb-4 flex flex-wrap gap-2">
+      <button type="button" className="rounded border border-dashed bg-white px-3 py-2 text-sm text-gray-800"
+        onClick={() => window.parent.postMessage({
+          type: "popcorn-preview-action", action: "select-background",
+          contentAreaId: block.id, sectionRef: block.ref,
+        }, "*")}
+      >
+        {hasBackground || fullBleedImage ? "Change background image" : "Choose background image"}
+      </button>
+      {(hasBackground || fullBleedImage) && hasContent && (
+        <button type="button" className="rounded border bg-white px-3 py-2 text-sm text-gray-800"
+          onClick={() => window.parent.postMessage({
+            type: "popcorn-preview-action", action: "cycle-background-treatment", sectionRef: block.ref,
+          }, "*")}
+        >Background style: {treatment === "none" ? "none - check contrast" : treatment} (change)</button>
+      )}
+    </div>
   ) : null;
 
   const inner = (children: React.ReactNode) => (
     <section
       id={anchorId}
       aria-label={block.name || block.ref || undefined}
-      className={`${sectionBlueprint?.padding || blueprint?.layout?.sectionPadding || "py-14 md:py-20"} px-4 ${centered ? "site-align-center" : ""}`}
+      data-image-protected={protectText || undefined}
+      className={`${sectionBlueprint?.padding || blueprint?.layout?.sectionPadding || "py-14 md:py-20"} px-4 ${elements.length === 0 ? "min-h-64" : ""} ${centered ? "site-align-center" : ""}`}
       style={sectionStyle}
     >
       <div className="mx-auto w-full" style={{ maxWidth: blueprint?.layout?.containerStyle === "narrow" ? "var(--site-reading-width)" : "var(--site-max-width)" }}>
@@ -256,7 +281,7 @@ export function Section({ block, index, blueprint, isPageLead = false, pageSlug 
       const fullHeight = sectionBlueprint?.heroFullHeight ? "min-h-screen" : "";
       const position = sectionBlueprint?.heroTextPosition || "center";
       const text = (
-        <div className={`relative z-10 flex flex-col gap-5 ${fullBleed ? "max-w-2xl [&_h1]:!text-white [&_h2]:!text-white [&_p]:!text-white [&_a]:!text-white" : ""}`}>
+        <div className={`relative z-10 flex flex-col gap-5 ${fullBleed ? "max-w-2xl" : ""}`}>
           {parts.headings.map(leadHeading)}
           {parts.body.map(el => <BlockElement key={el.id} el={el} />)}
           <div className={`flex flex-wrap gap-3 ${stacked || (fullBleed && !position.includes("left")) ? "justify-center" : ""}`}>
@@ -266,9 +291,9 @@ export function Section({ block, index, blueprint, isPageLead = false, pageSlug 
       );
       if (fullBleed) {
         return (
-          <section id={anchorId} aria-label={block.name} className={`relative overflow-hidden px-6 py-24 ${fullHeight} ${!position.includes("left") ? "site-align-center" : ""}`}>
+          <section id={anchorId} aria-label={block.name} data-image-protected={protectText || undefined} style={protectText ? { color: foreground, "--site-image-foreground": foreground } as React.CSSProperties : undefined} className={`relative overflow-hidden px-6 py-24 ${fullHeight} ${!position.includes("left") ? "site-align-center" : ""}`}>
             <img src={backgroundImage} alt={image?.content || ""} className="absolute inset-0 w-full h-full object-cover" />
-            <div className="absolute inset-0 bg-black/60" />
+            {overlay && <div className="absolute inset-0" style={{ backgroundImage: overlay }} />}
             <div
               className={`relative mx-auto flex ${fullHeight} ${position.includes("bottom") ? "items-end" : position.includes("top") ? "items-start" : "items-center"} ${position.includes("left") ? "justify-start" : "justify-center text-center"}`}
               style={{ maxWidth: "var(--site-max-width)" }}

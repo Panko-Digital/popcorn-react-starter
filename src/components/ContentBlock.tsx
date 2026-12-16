@@ -75,7 +75,7 @@ function ElementText({ el }: { el: CMSElement }) {
     <p
       className={`site-element-text ${size} leading-relaxed`}
       style={{
-        color: "var(--site-muted-foreground)", lineHeight: "var(--site-body-leading)", maxWidth: "var(--site-reading-width)",
+        color: "var(--site-image-foreground, var(--site-muted-foreground))", lineHeight: "var(--site-body-leading)", maxWidth: "var(--site-reading-width)",
         fontSize: el.weight === "hero" ? "calc(var(--site-base-size) * 1.25)" : el.weight === "tertiary" ? "calc(var(--site-base-size) * 0.875)" : "var(--site-base-size)",
       }}
     >
@@ -135,7 +135,7 @@ function ElementButton({ el }: { el: CMSElement }) {
 
   const style = isPrimary
     ? { backgroundColor: "var(--site-primary)", color: el.config?.textColour || "#fff", borderRadius: "var(--site-button-radius)" }
-    : { borderColor: "var(--site-border)", color: "var(--site-text)", borderRadius: "var(--site-button-radius)" };
+    : { borderColor: "var(--site-image-foreground, var(--site-border))", color: "var(--site-image-foreground, var(--site-text))", borderRadius: "var(--site-button-radius)" };
 
   // A button with a link is a link; without one it is inert, so render a
   // non-interactive element rather than a button that does nothing.
@@ -166,7 +166,7 @@ function ElementLink({ el }: { el: CMSElement }) {
     <a
       href={href}
       className="underline underline-offset-2 hover:opacity-80"
-      style={{ color: el.config?.textColour || "var(--site-primary)" }}
+      style={{ color: el.config?.textColour || "var(--site-image-foreground, var(--site-primary))" }}
       {...(external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
     >
       {el.content}
@@ -395,7 +395,7 @@ function ElementList({ el }: { el: CMSElement }) {
               {item.title}
               <span aria-hidden="true" className="transition-transform group-open:rotate-45">+</span>
             </summary>
-            {item.content && <p className="mt-3 text-sm whitespace-pre-line" style={{ color: "var(--site-muted-foreground)" }}>{item.content}</p>}
+            {item.content && <p className="mt-3 text-sm whitespace-pre-line" style={{ color: "var(--site-image-foreground, var(--site-muted-foreground))" }}>{item.content}</p>}
           </details>
         ))}
       </div>
@@ -405,7 +405,7 @@ function ElementList({ el }: { el: CMSElement }) {
     const columns = Number(el.config.columns);
     const grid = columns === 2 ? "md:grid-cols-2" : columns === 4 ? "md:grid-cols-2 lg:grid-cols-4" : "md:grid-cols-3";
     return <div className={`grid grid-cols-1 ${grid} gap-6`}>{sorted.map(item => (
-      <article key={item.id} className="overflow-hidden rounded-xl border" style={{ backgroundColor: "var(--site-card)", borderColor: "var(--site-border)" }}>
+      <article key={item.id} className="overflow-hidden rounded-xl border" style={{ backgroundColor: "var(--site-card)", color: "var(--site-text)", borderColor: "var(--site-border)" }}>
         {item.mediaUrl && <img src={item.mediaUrl} alt={item.caption || item.title} className="w-full aspect-[4/3] object-cover" loading="lazy" />}
         <div className="p-6">
           <h3 className="font-semibold mb-2">{item.title}</h3>
@@ -434,10 +434,10 @@ function ElementList({ el }: { el: CMSElement }) {
             )}
             <div>
               {item.title && (
-                <p className="font-medium text-gray-900">{item.title}</p>
+                <p className="font-medium" style={{ color: "var(--site-image-foreground, #111827)" }}>{item.title}</p>
               )}
               {item.content && (
-                <p className="text-sm text-gray-600">{item.content}</p>
+                <p className="text-sm" style={{ color: "var(--site-image-foreground, #4b5563)" }}>{item.content}</p>
               )}
             </div>
           </li>
@@ -715,7 +715,7 @@ function ElementForm({ id, config }: { id: string; config?: Record<string, any> 
       </button>
       {open && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={() => setOpen(false)}>
-          <div role="dialog" aria-modal="true" aria-label={form.name || triggerLabel} className="relative w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-xl p-6 shadow-xl" style={{ backgroundColor: "var(--site-card, #fff)" }} onClick={(event) => event.stopPropagation()}>
+          <div role="dialog" aria-modal="true" aria-label={form.name || triggerLabel} className="relative w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-xl p-6 shadow-xl" style={{ backgroundColor: "var(--site-card, #fff)", color: "var(--site-text)" }} onClick={(event) => event.stopPropagation()}>
             <button type="button" aria-label="Close" onClick={() => setOpen(false)} className="absolute right-3 top-3 text-xl leading-none opacity-60 hover:opacity-100">×</button>
             {form.name && <h2 className="mb-4 text-xl font-semibold" style={{ fontFamily: "var(--site-heading-font)" }}>{form.name}</h2>}
             {formElement}

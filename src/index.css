@@ -78,6 +78,11 @@ h6 {
   margin-inline: auto;
 }
 
+[data-image-protected] :is(input:not([type="checkbox"]):not([type="radio"]), textarea, select) {
+  color: var(--site-text);
+  background-color: var(--site-card);
+}
+
 /* Navigation states keep the header's readable foreground, not the brand colour. */
 .site-nav-link {
   color: inherit;

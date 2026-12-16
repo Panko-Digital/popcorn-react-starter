@@ -69,7 +69,7 @@ describe("art starter public content", () => {
     const blueprint = { sections: [{ ref: "hero", layout: "hero-split", heroVariant: "full-bleed", heroFullHeight: true }] } as SiteBlueprint;
     const html = renderToStaticMarkup(<Section block={block} index={0} blueprint={blueprint} isPageLead />);
     expect(html).toContain("min-h-screen");
-    expect(html).toContain("bg-black/60");
+    expect(html).toContain("rgba(0,0,0,0.8)");
     expect(html).toContain("https://example.com/art.jpg");
     expect(html).toContain("https://example.com/studio.jpg");
   });

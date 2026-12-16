@@ -113,6 +113,72 @@ describe("builder component composition", () => {
     expect(html).toContain("background.jpg");
     expect(html).toContain("Change background image");
     expect(html).toContain("Our business");
+    expect(html).toContain("rgba(0,0,0,0.8)");
+    expect(html).toContain("--site-image-foreground:#ffffff");
+    expect(html).toContain("Background style: dark");
+  });
+
+  it.each([
+    ["light", "rgba(255,255,255,0.9)", "#111111"],
+    ["gradient", "rgba(0,0,0,0.8)", "#ffffff"],
+  ])("renders the %s background treatment", (treatment, overlay, foreground) => {
+    const html = renderToStaticMarkup(
+      <Section block={block} index={0} blueprint={{ sections: [{
+        ref: "intro", backgroundImage: "/image.jpg", backgroundTreatment: treatment,
+      }] } as SiteBlueprint} />,
+    );
+    expect(html).toContain(overlay);
+    expect(html).toContain(`--site-image-foreground:${foreground}`);
+  });
+
+  it.each(["dark", "light", "gradient"])("keeps %s text above 4.5:1 against worst-case image pixels", (treatment) => {
+    const html = renderToStaticMarkup(
+      <Section block={block} index={0} blueprint={{ sections: [{
+        ref: "intro", backgroundImage: "/image.jpg", backgroundTreatment: treatment,
+      }] } as SiteBlueprint} />,
+    );
+    const stops = [...html.matchAll(/rgba\((\d+),\d+,\d+,([\d.]+)\)/g)];
+    expect(stops.length).toBeGreaterThan(0);
+    const luminance = (channel: number) => channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+    for (const [, colour, opacity] of stops) {
+      const light = Number(colour) === 255;
+      const alpha = Number(opacity);
+      const background = luminance(light ? alpha : 1 - alpha);
+      const text = luminance(light ? 17 / 255 : 1);
+      const contrast = (Math.max(text, background) + 0.05) / (Math.min(text, background) + 0.05);
+      expect(contrast).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it("allows an untreated background and an empty image-only divider", () => {
+    const blueprint = { sections: [{
+      ref: "intro", backgroundImage: "/image.jpg", backgroundTreatment: "none",
+    }] } as SiteBlueprint;
+    const html = renderToStaticMarkup(<Section block={block} index={0} blueprint={blueprint} />);
+    expect(html).not.toContain("linear-gradient");
+    expect(html).toContain("none - check contrast");
+    const divider = renderToStaticMarkup(<Section block={{ ...block, elements: [] }} index={0} blueprint={blueprint} />);
+    expect(divider).toContain("min-h-64");
+    expect(divider).toContain("/image.jpg");
+    expect(divider).not.toContain("linear-gradient");
+    expect(divider).not.toContain("Background style:");
+    const placeholder = renderToStaticMarkup(<Section block={{ ...block, elements: [] }} index={0}
+      blueprint={{ sections: [{ ref: "intro", backgroundImagePlaceholder: true }] } as SiteBlueprint} />);
+    expect(placeholder).toContain("Choose background image");
+    expect(placeholder).toContain("min-h-64");
+    const imageOnly = renderToStaticMarkup(<Section block={{ ...block, elements: [{ ...block.elements[1], mediaUrl: "/photo.jpg" }] }} index={0}
+      blueprint={{ sections: [{ ref: "intro", backgroundImage: "/image.jpg" }] } as SiteBlueprint} />);
+    expect(imageOnly).not.toContain("linear-gradient");
+  });
+
+  it("keeps collection cards on their own readable surface over a background", () => {
+    const html = renderToStaticMarkup(<Section block={{ ...block, elements: [{
+      id: "collection", type: "collection", order: 0, content: "Items", config: { display: "cards" },
+      list: { id: "items", items: [{ id: "item", title: "Item", content: "Details", mediaUrl: null, position: 0 }] },
+    }] }} index={0} blueprint={{ sections: [{ ref: "intro", backgroundImage: "/image.jpg" }] } as SiteBlueprint} />);
+    expect(html).toContain('data-image-protected="true"');
+    expect(html).toContain("background-color:var(--site-card);color:var(--site-text)");
+    expect(html).toContain("Details");
   });
 
   it("centers reading-width text within a centered single-column section", () => {
@@ -157,6 +223,8 @@ describe("builder component composition", () => {
     );
     expect(html).toContain("hero.jpg");
     expect(html).toContain("Change background image");
+    expect(html).toContain("rgba(0,0,0,0.8)");
+    expect(html).toContain("Background style: dark");
     expect(html).not.toContain("Image placeholder");
   });
 
