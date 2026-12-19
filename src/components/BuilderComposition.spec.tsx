@@ -131,7 +131,20 @@ describe("builder component composition", () => {
     expect(html).toContain(`--site-image-foreground:${foreground}`);
   });
 
-  it.each(["dark", "light", "gradient"])("keeps %s text above 4.5:1 against worst-case image pixels", (treatment) => {
+  it.each(["single-column", "hero-split"])("fades the %s gradient outside the protected content", (layout) => {
+    const html = renderToStaticMarkup(
+      <Section block={block} index={0} blueprint={{ sections: [{
+        ref: "intro", layout, heroVariant: "full-bleed",
+        backgroundImage: "/image.jpg", backgroundTreatment: "gradient",
+      }] } as SiteBlueprint} />,
+    );
+    expect(html).toContain("linear-gradient(to bottom, rgba(0,0,0,0) 0, rgba(0,0,0,0.8) 4rem, rgba(0,0,0,0.8) calc(100% - 4rem), rgba(0,0,0,0) 100%)");
+    expect(html).toContain("-inset-y-16");
+    expect(html).toContain('class="relative">');
+    expect(html).not.toContain("linear-gradient(90deg");
+  });
+
+  it.each(["dark", "light", "gradient"])("keeps %s content backdrop above 4.5:1 against worst-case image pixels", (treatment) => {
     const html = renderToStaticMarkup(
       <Section block={block} index={0} blueprint={{ sections: [{
         ref: "intro", backgroundImage: "/image.jpg", backgroundTreatment: treatment,
@@ -141,6 +154,8 @@ describe("builder component composition", () => {
     expect(stops.length).toBeGreaterThan(0);
     const luminance = (channel: number) => channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
     for (const [, colour, opacity] of stops) {
+      // Transparent gradient stops sit outside the content's bounding box.
+      if (treatment === "gradient" && Number(opacity) === 0) continue;
       const light = Number(colour) === 255;
       const alpha = Number(opacity);
       const background = luminance(light ? alpha : 1 - alpha);

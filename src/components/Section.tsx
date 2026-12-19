@@ -171,15 +171,15 @@ export function Section({ block, index, blueprint, isPageLead = false, pageSlug 
   const fullBleedImage = layout === "hero-split" && sectionBlueprint?.heroVariant === "full-bleed"
     ? sectionBlueprint?.backgroundImage || parts.media.find(el => el.type === "image" && el.mediaUrl)?.mediaUrl
     : undefined;
-  const treatment = ["dark", "light", "gradient", "none"].includes(sectionBlueprint?.backgroundTreatment)
-    ? sectionBlueprint.backgroundTreatment : "dark";
+  const configuredTreatment = sectionBlueprint?.backgroundTreatment;
+  const treatment = ["dark", "light", "gradient", "none"].includes(configuredTreatment)
+    ? configuredTreatment : "dark";
   const hasContent = elements.some(el => !MEDIA_TYPES.includes(el.type));
   const protectText = hasContent && (hasBackground || fullBleedImage) && treatment !== "none";
-  const overlay = !protectText ? undefined : treatment === "light"
+  const gradient = protectText && treatment === "gradient";
+  const overlay = !protectText || gradient ? undefined : treatment === "light"
     ? "linear-gradient(rgba(255,255,255,0.9), rgba(255,255,255,0.9))"
-    : treatment === "gradient"
-      ? "linear-gradient(90deg, rgba(0,0,0,0.94), rgba(0,0,0,0.8))"
-      : "linear-gradient(rgba(0,0,0,0.8), rgba(0,0,0,0.8))";
+    : "linear-gradient(rgba(0,0,0,0.8), rgba(0,0,0,0.8))";
   const foreground = treatment === "light" ? "#111111" : "#ffffff";
   const sectionStyle = {
     backgroundColor: sectionBlueprint?.backgroundColour || (tinted ? "var(--site-muted)" : undefined),
@@ -210,17 +210,25 @@ export function Section({ block, index, blueprint, isPageLead = false, pageSlug 
     </div>
   ) : null;
 
+  const withTextGradient = (children: React.ReactNode) => !gradient ? children : (
+    <div className="relative isolate">
+      <div aria-hidden="true" className="pointer-events-none absolute -inset-x-4 -inset-y-16"
+        style={{ backgroundImage: "linear-gradient(to bottom, rgba(0,0,0,0) 0, rgba(0,0,0,0.8) 4rem, rgba(0,0,0,0.8) calc(100% - 4rem), rgba(0,0,0,0) 100%)" }} />
+      <div className="relative">{children}</div>
+    </div>
+  );
+
   const inner = (children: React.ReactNode) => (
     <section
       id={anchorId}
       aria-label={block.name || block.ref || undefined}
       data-image-protected={protectText || undefined}
-      className={`${sectionBlueprint?.padding || blueprint?.layout?.sectionPadding || "py-14 md:py-20"} px-4 ${elements.length === 0 ? "min-h-64" : ""} ${centered ? "site-align-center" : ""}`}
+      className={`${sectionBlueprint?.padding || blueprint?.layout?.sectionPadding || "py-14 md:py-20"} px-4 ${gradient ? "overflow-hidden" : ""} ${elements.length === 0 ? "min-h-64" : ""} ${centered ? "site-align-center" : ""}`}
       style={sectionStyle}
     >
       <div className="mx-auto w-full" style={{ maxWidth: blueprint?.layout?.containerStyle === "narrow" ? "var(--site-reading-width)" : "var(--site-max-width)" }}>
         {backgroundControl}
-        {children}
+        {withTextGradient(children)}
       </div>
     </section>
   );
@@ -298,7 +306,7 @@ export function Section({ block, index, blueprint, isPageLead = false, pageSlug 
               className={`relative mx-auto flex ${fullHeight} ${position.includes("bottom") ? "items-end" : position.includes("top") ? "items-start" : "items-center"} ${position.includes("left") ? "justify-start" : "justify-center text-center"}`}
               style={{ maxWidth: "var(--site-max-width)" }}
             >
-              {text}
+              {withTextGradient(text)}
             </div>
             <div className="relative z-10">
               {backgroundControl}
@@ -309,8 +317,10 @@ export function Section({ block, index, blueprint, isPageLead = false, pageSlug 
                   }, "*")}
                 >Change image</button>
               )}
-              {parts.media.filter(el => el !== image).map(el => <BlockElement key={el.id} el={el} />)}
-              {[...parts.cards, ...parts.rest].map(el => <BlockElement key={el.id} el={el} />)}
+              {(parts.media.some(el => el !== image) || parts.cards.length > 0 || parts.rest.length > 0) && withTextGradient(<>
+                {parts.media.filter(el => el !== image).map(el => <BlockElement key={el.id} el={el} />)}
+                {[...parts.cards, ...parts.rest].map(el => <BlockElement key={el.id} el={el} />)}
+              </>)}
             </div>
           </section>
         );
