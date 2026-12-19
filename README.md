@@ -72,6 +72,12 @@ with text and media place them side by side. Header styles include horizontal,
 centered, hamburger, floating and minimal, with `hasLogo` and `logoUrl` controlling
 the brand image. Placeholders and picker controls are not rendered on live sites.
 
+Background style cycles through `dark`, `light`, `gradient`, and `none`.
+Saved styles update in place without reloading or moving the preview's scroll
+position. Dark and light tint the whole image; gradient keeps a dark backdrop
+behind the content and fades to transparent in the 4rem above and below it.
+None leaves the image untreated, so check text contrast before publishing.
+
 ### Image composition and design tokens
 
 Gallery configuration supports `galleryLayout` (`grid`, `editorial`, `masonry`),
