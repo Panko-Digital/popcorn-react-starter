@@ -211,7 +211,7 @@ export function Section({ block, index, blueprint, isPageLead = false, pageSlug 
   ) : null;
 
   const withTextGradient = (children: React.ReactNode) => !gradient ? children : (
-    <div className="relative isolate">
+    <div className="relative">
       <div aria-hidden="true" className="pointer-events-none absolute -inset-x-4 -inset-y-16"
         style={{ backgroundImage: "linear-gradient(to bottom, rgba(0,0,0,0) 0, rgba(0,0,0,0.8) 4rem, rgba(0,0,0,0.8) calc(100% - 4rem), rgba(0,0,0,0) 100%)" }} />
       <div className="relative">{children}</div>
