@@ -12,6 +12,10 @@
  * | `image`       | `<img>` with optional caption                         |
  * | `video`       | `<VideoPlayer>` — interactive hosted-media player      |
  * | `list`        | Unordered list of CMS list items                       |
+ * | `icon-text`   | Text with an optional named icon (`config.icon`), link (`config.href`) and label |
+ * | `quote`       | `<figure>` testimonial — `config.author`, `role`, `rating` (1-5) |
+ * | `pricing`     | Pricing-tier card — `config.price`, `period`, `features[]`, `ctaLabel` + `href`, `highlighted`, `badge` |
+ * | `embed`       | Sandboxed, lazy `<iframe>` for an allowlisted https URL (`config.title`, `aspect`) |
  *
  * ### Iframe embeds (YouTube, Vimeo, Genially, etc.)
  * An `html` element that contains an `<iframe>` tag will render correctly
@@ -20,7 +24,10 @@
  * with `width="560"` still fill their column naturally.
  *
  * The content originates from your own CMS, so it is considered trusted — the
- * same assumption used throughout this boilerplate.
+ * same assumption used throughout this boilerplate. Content that comes from
+ * another website (imported sites) must use the `embed` element instead: it
+ * re-validates the URL against a provider allowlist (`lib/embeds.ts`) and
+ * renders a sandboxed frame, or a plain link, never raw markup.
  *
  * @example
  * ```tsx
@@ -50,11 +57,16 @@ import { SiteDesignContext, componentDesignVariables } from "../lib/blueprint";
 import { Slideshow } from "./Slideshow";
 import { Carousel } from "./Carousel";
 import { useQuery } from "@tanstack/react-query";
-import { useContext, useEffect, useState } from "react";
+import { useContext, useEffect, useState, type ReactNode } from "react";
 import { fetchMediaCollection, fetchPublicForm, submitPublicForm, previewSnapshot, FormSubmissionError } from "../lib/api";
 import { containsIframe, resolveHref } from "../lib/content-utils";
+import { anchorProps, cleanText, safeLink } from "../lib/untrusted";
 import { previewCtaHref } from "../lib/preview-links";
 import type { CMSBlock, CMSElement, CMSListItem, PublicForm } from "../lib/api";
+import { ElementEmbed } from "./elements/Embed";
+import { resolveIcon } from "./elements/icons";
+import { ElementPricing } from "./elements/Pricing";
+import { ElementQuote } from "./elements/Quote";
 
 // ─── Element renderers ────────────────────────────────────────────────────────
 
@@ -259,25 +271,44 @@ function ElementStep({ el }: { el: CMSElement }) {
   );
 }
 
+/**
+ * Icon + text row. `config.icon` selects from a fixed icon set (unknown names
+ * keep the dot), `config.href` links the text and line breaks in the content
+ * are preserved (addresses, opening hours).
+ */
 function ElementIconText({ el }: { el: CMSElement }) {
-  const label = el.config?.label;
-  if (!el.content && !label) return null;
+  const label = cleanText(el.config?.label);
+  const content = cleanText(el.content);
+  if (!content && !label) return null;
+  const Icon = resolveIcon(el.config?.icon);
+  const link = safeLink(el.config?.href);
+  const linked = (children: ReactNode) => link ? (
+    <a {...anchorProps(link)} className="underline underline-offset-2 hover:opacity-80">{children}</a>
+  ) : children;
 
   return (
     <div className="flex items-start gap-4">
-      <span
-        className="mt-1 flex-shrink-0 w-2.5 h-2.5 rounded-full"
-        style={{ backgroundColor: "var(--site-primary)" }}
-        aria-hidden="true"
-      />
+      {Icon ? (
+        <Icon
+          className="mt-0.5 h-5 w-5 flex-shrink-0"
+          style={{ color: "var(--site-primary)" }}
+          aria-hidden="true"
+        />
+      ) : (
+        <span
+          className="mt-1 flex-shrink-0 w-2.5 h-2.5 rounded-full"
+          style={{ backgroundColor: "var(--site-primary)" }}
+          aria-hidden="true"
+        />
+      )}
       <div>
-        {label && <div className="font-medium mb-1">{label}</div>}
-        {el.content && (
+        {label && <div className="font-medium mb-1">{content ? label : linked(label)}</div>}
+        {content && (
           <p
-            className="text-sm"
+            className="whitespace-pre-line text-sm"
             style={{ color: "var(--site-muted-foreground)" }}
           >
-            {el.content}
+            {linked(content)}
           </p>
         )}
       </div>
@@ -803,6 +834,12 @@ function ElementContent({
       return <ElementIconText el={el} />;
     case "stat":
       return <ElementStat el={el} />;
+    case "quote":
+      return <ElementQuote el={el} />;
+    case "pricing":
+      return <ElementPricing el={el} />;
+    case "embed":
+      return <ElementEmbed el={el} />;
     case "list":
     case "list-reference":
     case "collection":

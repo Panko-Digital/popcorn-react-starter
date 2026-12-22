@@ -8,10 +8,16 @@ import { useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { Menu, X } from "lucide-react";
 import { previewSnapshot, type SiteMetadata } from "../lib/api";
+import { labelledLink } from "../lib/untrusted";
+import { SiteLink } from "./SiteLink";
 
 interface SiteHeaderProps {
   site?: SiteMetadata;
 }
+
+// Same look as the primary `button` element
+const CTA_CLASS = "items-center justify-center rounded-md px-5 py-2 text-sm font-medium text-white whitespace-nowrap transition-opacity hover:opacity-90";
+const CTA_STYLE = { backgroundColor: "var(--site-primary)", color: "#fff", borderRadius: "var(--site-button-radius)" };
 
 export function SiteHeader({ site }: SiteHeaderProps) {
   const [open, setOpen] = useState(false);
@@ -22,6 +28,7 @@ export function SiteHeader({ site }: SiteHeaderProps) {
   const { blueprint, navigation, homeSlug } = site;
   const header = blueprint?.header || {};
   const brand = blueprint?.metadata?.title || site.name;
+  const cta = labelledLink(header.cta);
 
   const sticky = header.sticky !== false;
   const showBorder = header.borderBottom !== false;
@@ -32,6 +39,25 @@ export function SiteHeader({ site }: SiteHeaderProps) {
   const isActive = (path: string, slug: string) =>
     `${location.pathname}${location.hash}` === path ||
     (location.pathname === "/" && !location.hash && slug === homeSlug);
+
+  const ctaLink = (className: string, onClick?: () => void) => cta && (
+    <SiteLink link={cta.link} className={`${className} ${CTA_CLASS}`} style={CTA_STYLE} onClick={onClick}>
+      {cta.label}
+    </SiteLink>
+  );
+
+  const menuButton = (
+    <button
+      type="button"
+      className={`${compact ? "" : "md:hidden"} p-2 -mr-2`}
+      aria-expanded={open}
+      aria-controls="site-mobile-nav"
+      aria-label={open ? "Close menu" : "Open menu"}
+      onClick={() => setOpen((v) => !v)}
+    >
+      {open ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+    </button>
+  );
 
   return (
     <header
@@ -68,7 +94,7 @@ export function SiteHeader({ site }: SiteHeaderProps) {
         )}
         </div>
 
-        {navigation.length > 0 && (
+        {navigation.length > 0 ? (
           <>
             <nav aria-label="Main" className={compact ? "hidden" : "hidden md:block"}>
               <ul className="flex items-center gap-6 text-sm">
@@ -86,18 +112,14 @@ export function SiteHeader({ site }: SiteHeaderProps) {
               </ul>
             </nav>
 
-            <button
-              type="button"
-              className={`${compact ? "" : "md:hidden"} p-2 -mr-2`}
-              aria-expanded={open}
-              aria-controls="site-mobile-nav"
-              aria-label={open ? "Close menu" : "Open menu"}
-              onClick={() => setOpen((v) => !v)}
-            >
-              {open ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
-            </button>
+            {cta ? (
+              <div className="flex items-center gap-4">
+                {ctaLink("hidden md:inline-flex")}
+                {menuButton}
+              </div>
+            ) : menuButton}
           </>
-        )}
+        ) : ctaLink("inline-flex")}
       </div>
 
       {open && navigation.length > 0 && (
@@ -121,6 +143,7 @@ export function SiteHeader({ site }: SiteHeaderProps) {
               </li>
             ))}
           </ul>
+          {ctaLink("mt-3 flex w-full md:hidden", () => setOpen(false))}
         </nav>
       )}
     </header>

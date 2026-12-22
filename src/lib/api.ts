@@ -174,12 +174,17 @@ export interface SiteBlueprint {
         textColour?: string;
         blur?: boolean;
         borderBottom?: boolean;
+        /** Primary call-to-action button: after the navigation on desktop, full width in the mobile menu. */
+        cta?: { label: string; href: string };
     };
     footer: {
         columns?: number;
         hasNewsletter?: boolean;
         hasSocialLinks?: boolean;
         socialLinks?: { platform: string; url: string }[];
+        /** Titled columns of links, e.g. imported from a site's footer sitemap. */
+        linkGroups?: { title?: string; links: { label: string; href: string }[] }[];
+        contact?: { address?: string; phone?: string; email?: string; hours?: string[] };
         copyrightText?: string;
         backgroundColour?: string;
         textColour?: string;
