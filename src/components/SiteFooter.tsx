@@ -2,13 +2,78 @@
  * SiteFooter
  *
  * Uses the blueprint's footer configuration and the site's own navigation.
+ * Optional `linkGroups` and `contact` blocks come from imported sites, so every
+ * value is validated before it reaches the page.
  */
 import { Link } from "react-router-dom";
 import type { SiteMetadata } from "../lib/api";
+import { cleanText, isRecord, labelledLink, safeLink, type SafeLink } from "../lib/untrusted";
+import { SiteLink } from "./SiteLink";
 
 interface SiteFooterProps {
   site?: SiteMetadata;
 }
+
+const MAX_LINK_GROUPS = 6;
+const MAX_LINKS_PER_GROUP = 12;
+const MAX_HOURS_LINES = 14;
+
+interface FooterLinkGroup {
+  title?: string;
+  links: { label: string; link: SafeLink }[];
+}
+
+interface FooterContact {
+  address?: string;
+  phone?: string;
+  email?: string;
+  hours: string[];
+}
+
+function linkGroupsFrom(value: unknown): FooterLinkGroup[] {
+  if (!Array.isArray(value)) return [];
+  const groups: FooterLinkGroup[] = [];
+  for (const group of value) {
+    if (groups.length === MAX_LINK_GROUPS) break;
+    if (!isRecord(group) || !Array.isArray(group.links)) continue;
+    const links: FooterLinkGroup["links"] = [];
+    for (const item of group.links) {
+      if (links.length === MAX_LINKS_PER_GROUP) break;
+      const link = labelledLink(item);
+      if (link) links.push(link);
+    }
+    if (links.length > 0) groups.push({ title: cleanText(group.title), links });
+  }
+  return groups;
+}
+
+function contactFrom(value: unknown): FooterContact | undefined {
+  if (!isRecord(value)) return undefined;
+  const hours: string[] = [];
+  if (Array.isArray(value.hours)) {
+    for (const line of value.hours) {
+      const text = typeof line === "string" ? cleanText(line) : undefined;
+      if (text) hours.push(text);
+      if (hours.length === MAX_HOURS_LINES) break;
+    }
+  }
+  const contact = {
+    address: cleanText(value.address),
+    phone: cleanText(value.phone)?.replace(/^tel:/i, ""),
+    email: cleanText(value.email)?.replace(/^mailto:/i, ""),
+    hours,
+  };
+  return contact.address || contact.phone || contact.email || hours.length > 0 ? contact : undefined;
+}
+
+// Phone and email are only linked when they look like one; anything else stays plain text
+function phoneHref(phone: string): string | undefined {
+  if (!/^[+\d\s().-]{3,30}$/.test(phone)) return undefined;
+  const dialable = phone.replace(/[^\d+]/g, "");
+  return dialable ? `tel:${dialable}` : undefined;
+}
+
+const emailHref = (email: string) => /^[\w.+-]+@[\w-]+(\.[\w-]+)+$/.test(email) ? `mailto:${email}` : undefined;
 
 export function SiteFooter({ site }: SiteFooterProps) {
   if (!site) return null;
@@ -16,7 +81,15 @@ export function SiteFooter({ site }: SiteFooterProps) {
   const footer = site.blueprint?.footer || {};
   const brand = site.blueprint?.metadata?.title || site.name;
   const copyright = footer.copyrightText || `© ${new Date().getFullYear()} ${brand}`;
-  const socialLinks = Array.isArray(footer.socialLinks) ? footer.socialLinks : [];
+  const socialLinks = (Array.isArray(footer.socialLinks) ? footer.socialLinks : []).flatMap((entry) => {
+    const platform = isRecord(entry) ? cleanText(entry.platform) : undefined;
+    const link = isRecord(entry) ? safeLink(entry.url) : undefined;
+    return platform && link ? [{ platform, href: link.href }] : [];
+  });
+  const linkGroups = linkGroupsFrom(footer.linkGroups);
+  const contact = contactFrom(footer.contact);
+  const phone = contact?.phone ? phoneHref(contact.phone) : undefined;
+  const email = contact?.email ? emailHref(contact.email) : undefined;
 
   return (
     <footer
@@ -31,6 +104,47 @@ export function SiteFooter({ site }: SiteFooterProps) {
         className="mx-auto w-full flex flex-col gap-8"
         style={{ maxWidth: "var(--site-max-width)" }}
       >
+        {(linkGroups.length > 0 || contact) && (
+          <div className="grid gap-8" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(12rem, 1fr))" }}>
+            {linkGroups.map((group, index) => (
+              <div key={index}>
+                {group.title && <h2 className="mb-3 text-sm font-semibold">{group.title}</h2>}
+                <ul className="flex flex-col gap-2 text-sm">
+                  {group.links.map(({ label, link }, linkIndex) => (
+                    <li key={linkIndex}>
+                      <SiteLink link={link} className="hover:opacity-70 transition-opacity">
+                        {label}
+                      </SiteLink>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+            {contact && (
+              <address className="flex flex-col gap-2 text-sm not-italic">
+                {contact.address && <p className="whitespace-pre-line">{contact.address}</p>}
+                {contact.phone && (
+                  <p>
+                    {phone ? <a href={phone} className="hover:opacity-70 transition-opacity">{contact.phone}</a> : contact.phone}
+                  </p>
+                )}
+                {contact.email && (
+                  <p>
+                    {email ? <a href={email} className="hover:opacity-70 transition-opacity">{contact.email}</a> : contact.email}
+                  </p>
+                )}
+                {contact.hours.length > 0 && (
+                  <ul className="flex flex-col gap-1" style={{ color: "var(--site-muted-foreground)" }}>
+                    {contact.hours.map((line, index) => (
+                      <li key={index}>{line}</li>
+                    ))}
+                  </ul>
+                )}
+              </address>
+            )}
+          </div>
+        )}
+
         {site.navigation.length > 0 && (
           <nav aria-label="Footer">
             <ul className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
@@ -47,15 +161,15 @@ export function SiteFooter({ site }: SiteFooterProps) {
 
         {socialLinks.length > 0 && (
           <ul className="flex flex-wrap gap-4 text-sm">
-            {socialLinks.map((link) => (
-              <li key={`${link.platform}-${link.url}`}>
+            {socialLinks.map(({ platform, href }) => (
+              <li key={`${platform}-${href}`}>
                 <a
-                  href={link.url}
+                  href={href}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="hover:opacity-70 transition-opacity"
                 >
-                  {link.platform}
+                  {platform}
                 </a>
               </li>
             ))}

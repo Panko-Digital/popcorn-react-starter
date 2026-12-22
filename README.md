@@ -78,6 +78,42 @@ position. Dark and light tint the whole image; gradient keeps a dark backdrop
 behind the content and fades to transparent in the 4rem above and below it.
 None leaves the image untreated, so check text contrast before publishing.
 
+### Imported site content
+
+Sites imported from another website use a few extra element types. Every value
+is treated as untrusted: URLs are validated at render time and nothing is
+injected as HTML.
+
+| Element | `content` | `config` keys |
+|---------|-----------|---------------|
+| `quote` | The quote (`mediaUrl` is an optional avatar) | `author`, `role`, `rating` (1–5) |
+| `pricing` | Plan name | `price`, `period`, `description`, `features[]` (max 12), `ctaLabel`, `href`, `highlighted`, `badge` |
+| `embed` | `https` URL of the embedded content | `provider`, `title`, `aspect` (`16:9`, `4:3`, `1:1`, `tall`) |
+| `icon-text` | Text (line breaks are kept) | `label`, `icon`, `href` |
+
+`icon-text` icons come from a fixed list: `phone`, `mail`, `map-pin`, `clock`,
+`globe`, `calendar`, `facebook`, `instagram`, `twitter`, `youtube`, `linkedin`,
+`check`, `star`, `heart`, `users`, `award`, `truck`, `shield`, `utensils`,
+`coffee`, `home`, `building`, `wifi`, `car` and `sparkles`. Anything else keeps
+the default dot. Links may be relative, `#`, `http(s)`, `mailto:` or `tel:`;
+unusable links are not rendered.
+
+`embed` only frames the providers allowlisted in `src/lib/embeds.ts` (YouTube,
+Vimeo, Google Maps and Forms, Calendly, Typeform, Tally, JotForm, Spotify,
+SoundCloud, Loom, Wistia, OpenTable, Airtable, Genially) in a sandboxed,
+lazy-loaded iframe. Any other `https` URL is shown as a link and everything else
+is dropped. To support another provider, add it to the `RULES` table there.
+
+Content areas with `role: "logos"` (or the blueprint layout `logos`) show their
+`image` elements as a muted, centred logo strip. `quote` and `pricing` elements
+flow into the cards grid like other cards; pricing tiers get one column each, up
+to four.
+
+The blueprint also accepts `header.cta` (`{ label, href }`, a primary button after
+the navigation), `footer.linkGroups` (up to six `{ title?, links: [{ label, href }] }`
+columns of up to twelve links) and `footer.contact` (`{ address?, phone?, email?,
+hours?: string[] }`). All three are optional.
+
 ### Image composition and design tokens
 
 Gallery configuration supports `galleryLayout` (`grid`, `editorial`, `masonry`),

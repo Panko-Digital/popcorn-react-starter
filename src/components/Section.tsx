@@ -11,6 +11,7 @@
  */
 import { previewSnapshot, type CMSBlock, type CMSElement, type SiteBlueprint } from "../lib/api";
 import { BlockElement } from "./ContentBlock";
+import { LogoStrip } from "./elements/LogoStrip";
 
 export type SectionLayout =
   | "hero"
@@ -22,11 +23,12 @@ export type SectionLayout =
   | "three-column"
   | "grid"
   | "cta"
+  | "logos"
   | "single-column";
 
 const MEDIA_TYPES = ["image", "video", "video-background"];
 const TEXT_TYPES = ["heading", "text", "button", "link"];
-const CARD_TYPES = ["card", "step", "icon-text", "stat"];
+const CARD_TYPES = ["card", "step", "icon-text", "stat", "quote", "pricing"];
 const COLLECTION_TYPES = ["collection", "list", "list-reference", "gallery", "dynamic-content-reference"];
 
 /**
@@ -51,6 +53,8 @@ export function inferSectionLayout(block: CMSBlock, index: number): SectionLayou
       return hasMedia ? "hero-split" : "hero";
     case "cta":
       return "cta";
+    case "logos":
+      return "logos";
     case "feature":
       return types.length > 3 ? "cards-grid" : "two-column";
     case "testimonial":
@@ -105,7 +109,7 @@ function blueprintLayoutFor(block: CMSBlock, blueprint?: SiteBlueprint): Section
 
   const allowed: SectionLayout[] = [
     "hero", "hero-split", "cards-grid", "steps", "contact-split",
-    "two-column", "three-column", "grid", "cta", "single-column",
+    "two-column", "three-column", "grid", "cta", "logos", "single-column",
   ];
   return allowed.includes(layout) ? layout : null;
 }
@@ -117,8 +121,10 @@ function columnsFor(block: CMSBlock, blueprint?: SiteBlueprint): number {
     const columns = Number(match?.columns);
     if (Number.isFinite(columns) && columns >= 2 && columns <= 4) return columns;
   }
-  const count = (block.elements || []).filter((e) => CARD_TYPES.includes(e.type)).length;
-  return count >= 4 ? 3 : count === 3 ? 3 : 2;
+  const cards = (block.elements || []).filter((e) => CARD_TYPES.includes(e.type));
+  // Pricing tiers read best side by side, so each gets its own column
+  if (cards.length > 0 && cards.every((e) => e.type === "pricing")) return Math.min(Math.max(cards.length, 2), 4);
+  return cards.length >= 3 ? 3 : 2;
 }
 
 const GRID_CLASS: Record<number, string> = {
@@ -475,6 +481,31 @@ export function Section({ block, index, blueprint, isPageLead = false, pageSlug 
             </div>
           )}
           {[...parts.media, ...parts.cards, ...parts.rest].map(el => <BlockElement key={el.id} el={el} />)}
+        </div>,
+      );
+
+    case "logos":
+      return inner(
+        <div className="flex flex-col gap-8">
+          {(parts.headings.length > 0 || parts.body.length > 0) && (
+            <div className="mx-auto flex max-w-3xl flex-col items-center gap-3 text-center">
+              {parts.headings.map(leadHeading)}
+              {parts.body.map((el) => (
+                <BlockElement key={el.id} el={el} />
+              ))}
+            </div>
+          )}
+          <LogoStrip logos={parts.media.filter((el) => el.type === "image")} />
+          {[...parts.media.filter((el) => el.type !== "image"), ...parts.cards, ...parts.rest].map((el) => (
+            <BlockElement key={el.id} el={el} />
+          ))}
+          {parts.ctas.length > 0 && (
+            <div className="flex flex-wrap justify-center gap-3">
+              {parts.ctas.map((el) => (
+                <BlockElement key={el.id} el={el} />
+              ))}
+            </div>
+          )}
         </div>,
       );
 
