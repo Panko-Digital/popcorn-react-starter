@@ -14,7 +14,7 @@ interface SiteLinkProps {
 export function SiteLink({ link, className, style, onClick, children }: SiteLinkProps) {
   if (link.kind === "internal") {
     return (
-      <Link to={link.href} className={className} style={style} onClick={onClick}>
+      <Link reloadDocument to={link.href} className={className} style={style} onClick={onClick}>
         {children}
       </Link>
     );
