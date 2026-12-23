@@ -16,7 +16,7 @@
  * ```
  */
 
-import { useMemo, useState, useCallback } from "react";
+import { useMemo, useState, useCallback, useEffect } from "react";
 import {
   APIProvider,
   Map,
@@ -26,7 +26,9 @@ import {
 } from "@vis.gl/react-google-maps";
 import { MapPin } from "lucide-react";
 
-const MAPS_API_KEY = import.meta.env.VITE_GOOGLE_MAPS_API_KEY || "";
+const MAPS_API_KEY = typeof window !== "undefined" && window.POPCORN_SITE_CONFIG
+  ? window.POPCORN_SITE_CONFIG.mapsBrowserKey
+  : import.meta.env.VITE_GOOGLE_MAPS_API_KEY;
 
 interface GeoPoint {
   lat: number;
@@ -38,6 +40,8 @@ interface CollectionMapProps {
   records: Record<string, any>[];
   /** The field ID that contains the geopoint { lat, lng } */
   geopointField: string;
+  latitudeField?: string;
+  longitudeField?: string;
   /** Optional field ID to use as marker label */
   titleField?: string;
   /** Optional field ID for additional info shown in the popup */
@@ -47,9 +51,19 @@ interface CollectionMapProps {
   className?: string;
 }
 
+export function readPoint(value: unknown): GeoPoint | null {
+  const pair = typeof value === "string" ? value.split(",") :
+    value && typeof value === "object" && "lat" in value && "lng" in value ? [value.lat, value.lng] : [];
+  if (pair.length !== 2 || pair.some(v => typeof v !== "number" && (typeof v !== "string" || !v.trim()))) return null;
+  const [lat, lng] = pair.map(Number);
+  return Math.abs(lat) <= 90 && Math.abs(lng) <= 180 ? {lat, lng} : null;
+}
+
 export function CollectionMap({
   records,
   geopointField,
+  latitudeField,
+  longitudeField,
   titleField,
   descriptionField,
   height = "400px",
@@ -59,37 +73,16 @@ export function CollectionMap({
   const markers = useMemo(() => {
     return records
       .map((record, index) => {
-        const geo = record[geopointField];
-        if (!geo) return null;
-
-        let lat: number | null = null;
-        let lng: number | null = null;
-
-        // Handle different geopoint formats
-        if (
-          typeof geo === "object" &&
-          geo.lat !== undefined &&
-          geo.lng !== undefined
-        ) {
-          lat = Number(geo.lat);
-          lng = Number(geo.lng);
-        } else if (typeof geo === "string") {
-          // Try "lat,lng" format
-          const parts = geo.split(",").map((s: string) => parseFloat(s.trim()));
-          if (parts.length === 2 && !isNaN(parts[0]) && !isNaN(parts[1])) {
-            lat = parts[0];
-            lng = parts[1];
-          }
-        }
-
-        if (lat === null || lng === null || isNaN(lat) || isNaN(lng))
-          return null;
+        const separate = latitudeField && longitudeField
+          ? readPoint({lat: record[latitudeField], lng: record[longitudeField]}) : null;
+        const position = separate || readPoint(record[geopointField]);
+        if (!position) return null;
 
         return {
           id: record.id || `marker-${index}`,
-          position: { lat, lng } as GeoPoint,
+          position,
           title: titleField
-            ? String(record[titleField] || "")
+            ? String(record[titleField] || (descriptionField && record[descriptionField]) || `Location ${index + 1}`)
             : `Location ${index + 1}`,
           description: descriptionField
             ? String(record[descriptionField] || "")
@@ -102,7 +95,7 @@ export function CollectionMap({
       title: string;
       description?: string;
     }>;
-  }, [records, geopointField, titleField, descriptionField]);
+  }, [records, geopointField, latitudeField, longitudeField, titleField, descriptionField]);
 
   // Calculate map center from markers
   const center = useMemo(() => {
@@ -114,25 +107,12 @@ export function CollectionMap({
     return { lat: avgLat, lng: avgLng };
   }, [markers]);
 
-  if (!MAPS_API_KEY) {
-    return (
-      <div
-        className={`flex items-center justify-center bg-gray-100 rounded-lg border border-gray-200 ${className}`}
-        style={{ height }}
-      >
-        <div className="text-center text-gray-500 px-4">
-          <MapPin className="w-8 h-8 mx-auto mb-2 text-gray-400" />
-          <p className="text-sm font-medium">Map requires configuration</p>
-          <p className="text-xs mt-1">
-            Set{" "}
-            <code className="bg-gray-200 px-1 rounded">
-              VITE_GOOGLE_MAPS_API_KEY
-            </code>{" "}
-            in your .env file
-          </p>
-        </div>
-      </div>
-    );
+  if (!MAPS_API_KEY && markers.length) {
+    return <ul className={className}>{markers.map(marker =>
+      <li key={marker.id}><a className="inline-flex gap-2 items-center underline py-1" href={`https://www.google.com/maps/search/?api=1&query=${marker.position.lat},${marker.position.lng}`}>
+        <MapPin size={16}/> View {marker.title} on Google Maps
+      </a></li>
+    )}</ul>;
   }
 
   if (markers.length === 0) {
@@ -180,6 +160,18 @@ function MapMarkers({
 }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const map = useMap();
+
+  const positions = JSON.stringify(markers.map(m => m.position));
+  useEffect(() => {
+    if (!map) return;
+    const points: GeoPoint[] = JSON.parse(positions);
+    const bounds = new google.maps.LatLngBounds();
+    points.forEach(point => bounds.extend(point));
+    if (bounds.getNorthEast().equals(bounds.getSouthWest())) {
+      map.setCenter(points[0]);
+      map.setZoom(14);
+    } else map.fitBounds(bounds, 48);
+  }, [map, positions]);
 
   const handleMarkerClick = useCallback(
     (marker: (typeof markers)[0]) => {

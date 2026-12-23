@@ -5,6 +5,7 @@ interface Window {
         apiUrl?: string;
         apiKey?: string;
         siteId?: string;
+        mapsBrowserKey?: string;
         preview?: {
             site: import("./lib/api").SiteMetadata;
             pages: import("./lib/api").CMSPage[];

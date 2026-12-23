@@ -760,15 +760,19 @@ function ElementForm({ id, config }: { id: string; config?: Record<string, any> 
 
 function ElementDynamicContent({ el }: { el: CMSElement }) {
   const dct = el.dynamicContentType;
-  if (!dct || !dct.records || dct.records.length === 0) return null;
+  if (!dct?.records?.length) {
+    return previewSnapshot && el.config?.mapEnabled
+      ? <p>To add map pins, open Collections and import or enter locations, then publish the records.</p>
+      : null;
+  }
 
   // Read display settings from element config or schema
   const displaySettings =
     el.config?.displaySettings || (dct as any).schema?.displaySettings;
   const displayType = displaySettings?.displayType || "list";
   const showSearch = displaySettings?.showSearch || false;
-  const showFilters = displaySettings?.showFilters || false;
-  const showMap = displaySettings?.showMap || false;
+  const showFilters = Boolean(el.config?.mapFields?.filter || displaySettings?.showFilters);
+  const showMap = el.config?.mapEnabled ?? displaySettings?.showMap ?? false;
 
   // Extract schema fields from the dynamic content type
   const schema = (dct as any).schema;
@@ -788,7 +792,8 @@ function ElementDynamicContent({ el }: { el: CMSElement }) {
       showSearch={showSearch}
       showFilters={showFilters}
       showMap={showMap}
-      title={dct.name}
+      mapFields={{ ...displaySettings?.fieldRoles, ...el.config?.mapFields }}
+      title={showMap ? undefined : dct.name}
     />
   );
 }
@@ -871,6 +876,13 @@ export function BlockElement({ el, asPageTitle = false }: { el: CMSElement; asPa
   return (
     <div className={`group/element relative min-w-0 ${editableMedia ? "w-full" : ""}`} style={style} data-element-id={el.id}>
       {content}
+      {el.type === "dynamic-content-reference" && el.config?.dynamicContentTypeId &&
+        (el.config.mapEnabled ?? el.config.displaySettings?.showMap ?? (el.dynamicContentType as any)?.schema?.displaySettings?.showMap) && (
+        <button type="button" data-popcorn-control className="relative z-10 rounded border bg-white px-3 py-2 text-sm text-gray-800"
+          onClick={() => window.parent.postMessage({
+            type: "popcorn-preview-action", action: "manage-locations", collectionId: el.config?.dynamicContentTypeId,
+          }, "*")}>Manage locations</button>
+      )}
       {editableMedia && (
       <button
         type="button"

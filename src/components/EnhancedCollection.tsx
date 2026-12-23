@@ -46,6 +46,7 @@ interface EnhancedCollectionProps {
   showSearch?: boolean;
   showFilters?: boolean;
   showMap?: boolean;
+  mapFields?: Record<string,string>;
   /** Collection title (optional heading) */
   title?: string;
   className?: string;
@@ -58,6 +59,7 @@ export function EnhancedCollection({
   showSearch = false,
   showFilters = false,
   showMap = false,
+  mapFields = {},
   title,
   className = "",
 }: EnhancedCollectionProps) {
@@ -65,9 +67,10 @@ export function EnhancedCollection({
   const [filterValues, setFilterValues] = useState<Record<string, string>>({});
 
   // Get filterable fields (select/multiselect types)
+  const locationFilter = showMap ? mapFields.filter || fields.find(f => /^(suburb|city|region|category)$/i.test(f.name))?.id : undefined;
   const filterableFields = useMemo(
-    () => fields.filter((f) => f.type === "select" || f.type === "multiselect"),
-    [fields],
+    () => fields.filter((f) => f.type === "select" || f.type === "multiselect" || f.id === locationFilter),
+    [fields, locationFilter],
   );
 
   // Filter and search records
@@ -170,18 +173,20 @@ export function EnhancedCollection({
       {showMap &&
         filteredRecords.length > 0 &&
         (() => {
-          const geopointField = fields.find((f) => f.type === "geopoint");
-          if (!geopointField) return null;
-          const titleField = fields.find((f) => f.type === "text");
-          const descField = fields.find(
-            (f) => f.id !== titleField?.id && f.type === "text",
-          );
+          const match = (pattern: RegExp) => fields.find(f => pattern.test(f.id) || pattern.test(f.name))?.id;
+          const point = mapFields.point || fields.find(f => f.type === "geopoint")?.id;
+          const lat = mapFields.lat || match(/^(lat|latitude)$/i);
+          const lng = mapFields.lng || match(/^(lon|long|lng|longitude)$/i);
+          const title = mapFields.title || match(/^(name|title)$/i) || fields.find(f => f.type === "text")?.id;
+          const description = mapFields.description || match(/^(address|street address|description)$/i);
           return (
             <CollectionMap
               records={filteredRecords}
-              geopointField={geopointField.id}
-              titleField={titleField?.id}
-              descriptionField={descField?.id}
+              geopointField={point || ""}
+              latitudeField={lat}
+              longitudeField={lng}
+              titleField={title}
+              descriptionField={description}
               height="350px"
               className="mb-4"
             />
@@ -402,6 +407,10 @@ function GridView({
 function CellValue({ value, type }: { value: any; type: string }) {
   if (value === null || value === undefined)
     return <span className="text-gray-300">—</span>;
+
+  if (type === "geopoint" && typeof value === "object") {
+    return <span>{value.lat}, {value.lng}</span>;
+  }
 
   if (type === "boolean") {
     return <span>{value ? "✓" : "—"}</span>;
