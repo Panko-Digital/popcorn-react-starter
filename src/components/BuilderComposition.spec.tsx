@@ -115,11 +115,12 @@ describe("builder component composition", () => {
     expect(html).toContain("Our business");
     expect(html).toContain("rgba(0,0,0,0.8)");
     expect(html).toContain("--site-image-foreground:#ffffff");
-    expect(html).toContain("Background style: dark");
+    expect(html).toContain('value="dark" selected=""');
   });
 
   it.each([
     ["light", "rgba(255,255,255,0.9)", "#111111"],
+    ["light-gradient", "rgba(255,255,255,0.9)", "#111111"],
     ["gradient", "rgba(0,0,0,0.8)", "#ffffff"],
   ])("renders the %s background treatment", (treatment, overlay, foreground) => {
     const html = renderToStaticMarkup(
@@ -129,6 +130,22 @@ describe("builder component composition", () => {
     );
     expect(html).toContain(overlay);
     expect(html).toContain(`--site-image-foreground:${foreground}`);
+  });
+
+  it.each(["dark", "light"])("pins %s gradients across the section or full-bleed image", tone => {
+    for (const layout of ["single-column", "hero-split"]) {
+      for (const [pin, stop] of [["top", "30%"], ["middle", "65%"], ["bottom", "70%"]]) {
+        const html = renderToStaticMarkup(
+          <Section block={block} index={0} blueprint={{ sections: [{
+            ref: "intro", layout, heroVariant: "full-bleed", backgroundImage: "/image.jpg",
+            backgroundTreatment: `${tone}-gradient-${pin}`,
+          }] } as SiteBlueprint} />,
+        );
+        expect(html).toContain("linear-gradient(to bottom");
+        expect(html).toContain(stop);
+        expect(html).toContain(`--site-image-foreground:${tone === "light" ? "#111111" : "#ffffff"}`);
+      }
+    }
   });
 
   it.each(["single-column", "hero-split"])("fades the %s gradient outside the protected content", (layout) => {
@@ -171,7 +188,7 @@ describe("builder component composition", () => {
     }] } as SiteBlueprint;
     const html = renderToStaticMarkup(<Section block={block} index={0} blueprint={blueprint} />);
     expect(html).not.toContain("linear-gradient");
-    expect(html).toContain("none - check contrast");
+    expect(html).toContain("None · check contrast");
     const divider = renderToStaticMarkup(<Section block={{ ...block, elements: [] }} index={0} blueprint={blueprint} />);
     expect(divider).toContain("min-h-64");
     expect(divider).toContain("/image.jpg");
@@ -239,7 +256,7 @@ describe("builder component composition", () => {
     expect(html).toContain("hero.jpg");
     expect(html).toContain("Change background image");
     expect(html).toContain("rgba(0,0,0,0.8)");
-    expect(html).toContain("Background style: dark");
+    expect(html).toContain('value="dark" selected=""');
     expect(html).not.toContain("Image placeholder");
   });
 
@@ -410,7 +427,7 @@ describe("builder component composition", () => {
     );
   });
 
-  it.each(["horizontal", "centered", "hamburger", "floating", "minimal"])(
+  it.each(["horizontal", "centered", "hamburger", "floating", "minimal", "sidebar"])(
     "renders the %s header with a logo picker",
     (style) => {
       const site: SiteMetadata = {
@@ -447,6 +464,12 @@ describe("builder component composition", () => {
       expect(html).toMatch(/<a[^>]*class="site-nav-link"[^>]*href="\/about"[^>]*>About<\/a>/);
       expect(html).not.toContain("var(--site-primary)");
       expect(html).not.toContain("opacity-70");
+      if (style === "sidebar") {
+        expect(html).toContain("lg:flex-col");
+        expect(html).toContain("lg:h-dvh");
+        expect(html).toContain("hidden w-full lg:block");
+        expect(html.indexOf("Choose logo")).toBeLessThan(html.indexOf("<nav"));
+      }
       if (style === "hamburger" || style === "minimal") {
         expect(html).toContain('aria-label="Main" class="hidden"');
       }
