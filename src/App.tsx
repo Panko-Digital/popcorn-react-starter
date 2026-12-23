@@ -132,19 +132,21 @@ function SiteShell() {
   return (
     <PaymentsEnabled.Provider value={site.paymentsEnabled}>
     <SiteDesignContext.Provider value={site.blueprint}>
-    <div className="min-h-screen flex flex-col" style={style}>
+    <div className={site.blueprint?.header?.style === "sidebar" ? "min-h-screen flex flex-col lg:flex-row" : "min-h-screen flex flex-col"} style={style}>
       <ErrorBoundary>
         <SiteHeader site={site} />
       </ErrorBoundary>
 
-      <main className="flex-1">
-        <CheckoutReturn />
-        <SiteRoutes site={site} />
-      </main>
+      <div className="flex min-w-0 flex-1 flex-col">
+        <main className="flex-1">
+          <CheckoutReturn />
+          <SiteRoutes site={site} />
+        </main>
 
-      <ErrorBoundary>
-        <SiteFooter site={site} />
-      </ErrorBoundary>
+        <ErrorBoundary>
+          <SiteFooter site={site} />
+        </ErrorBoundary>
+      </div>
     </div>
     </SiteDesignContext.Provider>
     </PaymentsEnabled.Provider>

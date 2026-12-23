@@ -1,3 +1,4 @@
+import { isBackgroundStyle } from '../lib/backgroundTreatment';
 import { useEffect } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { fetchSite, previewSnapshot, type SiteMetadata } from '../lib/api';
@@ -26,7 +27,7 @@ export function useSite() {
             if (event.source !== window.parent || event.data?.type !== 'popcorn-preview-background-treatment') return;
             const { sectionRef, backgroundTreatment } = event.data;
             if (typeof sectionRef !== 'string' || !sectionRef ||
-                !['dark', 'light', 'gradient', 'none'].includes(backgroundTreatment)) return;
+                !isBackgroundStyle(backgroundTreatment)) return;
             queryClient.setQueryData<SiteMetadata>(['site'], site => {
                 if (!site) return site;
                 const sections = site.blueprint?.sections || [];

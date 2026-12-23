@@ -1,3 +1,4 @@
+import { backgroundStyles, imageOverlay, isBackgroundStyle } from "../lib/backgroundTreatment";
 /**
  * Section
  *
@@ -178,15 +179,13 @@ export function Section({ block, index, blueprint, isPageLead = false, pageSlug 
     ? sectionBlueprint?.backgroundImage || parts.media.find(el => el.type === "image" && el.mediaUrl)?.mediaUrl
     : undefined;
   const configuredTreatment = sectionBlueprint?.backgroundTreatment;
-  const treatment = ["dark", "light", "gradient", "none"].includes(configuredTreatment)
+  const treatment = isBackgroundStyle(configuredTreatment)
     ? configuredTreatment : "dark";
   const hasContent = elements.some(el => !MEDIA_TYPES.includes(el.type));
   const protectText = hasContent && (hasBackground || fullBleedImage) && treatment !== "none";
-  const gradient = protectText && treatment === "gradient";
-  const overlay = !protectText || gradient ? undefined : treatment === "light"
-    ? "linear-gradient(rgba(255,255,255,0.9), rgba(255,255,255,0.9))"
-    : "linear-gradient(rgba(0,0,0,0.8), rgba(0,0,0,0.8))";
-  const foreground = treatment === "light" ? "#111111" : "#ffffff";
+  const { behindContent, foreground, image } = imageOverlay(treatment);
+  const gradient = protectText && behindContent;
+  const overlay = protectText && !gradient ? image : undefined;
   const sectionStyle = {
     backgroundColor: sectionBlueprint?.backgroundColour || (tinted ? "var(--site-muted)" : undefined),
     backgroundImage: hasBackground ? [overlay, `url(${JSON.stringify(sectionBlueprint.backgroundImage)})`].filter(Boolean).join(", ") : undefined,
@@ -207,11 +206,19 @@ export function Section({ block, index, blueprint, isPageLead = false, pageSlug 
         {hasBackground || fullBleedImage ? "Change background image" : "Choose background image"}
       </button>
       {(hasBackground || fullBleedImage) && hasContent && (
-        <button type="button" className="rounded border bg-white px-3 py-2 text-sm text-gray-800"
-          onClick={() => window.parent.postMessage({
-            type: "popcorn-preview-action", action: "cycle-background-treatment", sectionRef: block.ref,
-          }, "*")}
-        >Background style: {treatment === "none" ? "none - check contrast" : treatment} (change)</button>
+        <label className="flex max-w-full flex-wrap items-center gap-2 rounded border bg-white px-3 py-2 text-sm text-gray-800">
+          Background style
+          <select className="max-w-full" value={treatment}
+            onChange={event => window.parent.postMessage({
+              type: "popcorn-preview-action", action: "set-background-treatment", sectionRef: block.ref,
+              backgroundTreatment: event.currentTarget.value,
+            }, "*")}
+          >
+            {Object.entries(backgroundStyles).map(([value, label]) => (
+              <option key={value} value={value}>{label}</option>
+            ))}
+          </select>
+        </label>
       )}
     </div>
   ) : null;
@@ -219,7 +226,7 @@ export function Section({ block, index, blueprint, isPageLead = false, pageSlug 
   const withTextGradient = (children: React.ReactNode) => !gradient ? children : (
     <div className="relative">
       <div aria-hidden="true" className="pointer-events-none absolute -inset-x-4 -inset-y-16"
-        style={{ backgroundImage: "linear-gradient(to bottom, rgba(0,0,0,0) 0, rgba(0,0,0,0.8) 4rem, rgba(0,0,0,0.8) calc(100% - 4rem), rgba(0,0,0,0) 100%)" }} />
+        style={{ backgroundImage: image }} />
       <div className="relative">{children}</div>
     </div>
   );
