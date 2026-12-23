@@ -1,3 +1,4 @@
+import { Purchase, type Offer } from "./Purchase";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
@@ -5,6 +6,7 @@ export interface GalleryImage {
   id: string;
   src: string;
   alt?: string;
+  offer?: Offer;
   caption?: string;
   /** If true, this item spans 2 columns (good for first/feature image) */
   wide?: boolean;
@@ -132,10 +134,12 @@ export function ImageGallery({
         style={{ gap: gaps[galleryGap], ...(editorial && { gridAutoRows: "clamp(140px, 18vw, 220px)" }) }}
       >
         {images.map((img, idx) => (
+          <div key={img.id} className={img.offer
+            ? `flex flex-col break-inside-avoid ${editorial && idx === 0 ? "sm:col-span-2 row-span-2" : ""}`
+            : "contents"}>
           <button
-            key={img.id}
             onClick={() => open(idx)}
-            className={`group relative block w-full overflow-hidden cursor-zoom-in ${galleryLayout === "masonry" ? "break-inside-avoid" : ""} ${
+            className={`group relative block w-full overflow-hidden ${img.offer && editorial ? "flex-1 min-h-0" : ""} cursor-zoom-in ${galleryLayout === "masonry" ? "break-inside-avoid" : ""} ${
               editorial && idx === 0 ? "sm:col-span-2 row-span-2" : galleryLayout === "grid" && img.wide ? "sm:col-span-2" : ""
             }`}
             style={{
@@ -164,6 +168,8 @@ export function ImageGallery({
               )}
             </div>
           </button>
+          {img.offer && <Purchase offer={img.offer} />}
+          </div>
         ))}
       </div>
 
@@ -213,7 +219,7 @@ export function ImageGallery({
               key={current.id}
               src={current.src}
               alt={current.alt ?? ""}
-              className="max-w-[90vw] max-h-[80vh] rounded-lg object-contain shadow-2xl"
+              className={`max-w-[90vw] ${current.offer ? "max-h-[65vh]" : "max-h-[80vh]"} rounded-lg object-contain shadow-2xl`}
             />
 
             {/* Caption */}
@@ -223,6 +229,7 @@ export function ImageGallery({
               </p>
             )}
 
+            {current.offer && <div className="text-white"><Purchase key={current.id} offer={current.offer} /></div>}
             {/* Counter */}
             <p className="mt-2 text-white/40 text-xs">
               {(lightboxIdx ?? 0) + 1} / {images.length}

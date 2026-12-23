@@ -493,3 +493,25 @@ export const extractPageDynamicContent = (
 
     return targetElement?.dynamicContentType?.records || [];
 };
+
+export async function startCheckout(collectionItemId: string) {
+    if (previewSnapshot || !SITE_ID) throw new Error('Checkout requires a published site.');
+    const response = await fetch(`${API_URL}/store/checkout`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-API-Key': API_KEY },
+        body: JSON.stringify({ siteId: SITE_ID, collectionItemId }),
+    });
+    const result = await response.json();
+    if (!response.ok || !result.url) throw new Error(result.message || 'Checkout unavailable');
+    window.location.assign(result.url);
+}
+
+export async function checkoutStatus(session: string) {
+    const response = await fetch(`${API_URL}/store/confirmation/${encodeURIComponent(session)}`, {
+        headers: { 'X-API-Key': API_KEY }, cache: 'no-store',
+    });
+    if (!response.ok) throw new Error('Cannot confirm payment');
+    return response.json() as Promise<{
+        itemTitle: string; status: string; currency: string; amountCents: number; receiptSent: boolean;
+    }>;
+}

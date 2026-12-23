@@ -1,3 +1,4 @@
+import { PaymentsEnabled } from "./Purchase";
 import { describe, expect, it, vi } from "vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -72,6 +73,25 @@ describe("art starter public content", () => {
     expect(html).toContain("rgba(0,0,0,0.8)");
     expect(html).toContain("https://example.com/art.jpg");
     expect(html).toContain("https://example.com/studio.jpg");
+  });
+
+  it("offers only available, priced gallery images for checkout on connected sites", () => {
+    const client = new QueryClient();
+    client.setQueryData(["media-collection", "shop"], {
+      items: [false, true].map(sold => ({ id: String(sold), collectionItemId: String(sold),
+        publicUrl: "/art.jpg", contentType: "image/jpeg", sold, currency: "aud", priceCents: 1250 })),
+    });
+    const render = (enabled: boolean) => renderToStaticMarkup(
+      <QueryClientProvider client={client}>
+        <PaymentsEnabled.Provider value={enabled}>
+          <BlockElement el={{id: "gallery", type: "gallery", order: 0, content: "Shop", config: {mediaCollectionId: "shop"}}} />
+        </PaymentsEnabled.Provider>
+      </QueryClientProvider>
+    );
+    expect(render(true)).toContain("AUD 12.50");
+    expect(render(true)).toContain("Sold");
+    expect(render(true).match(/Buy now/g)).toHaveLength(1);
+    expect(render(false)).not.toContain("Buy now");
   });
 
   it("renders the same uploaded artwork as a slideshow and gallery", () => {

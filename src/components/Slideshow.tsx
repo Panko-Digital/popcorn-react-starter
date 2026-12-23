@@ -1,3 +1,4 @@
+import { Purchase, type Offer } from "./Purchase";
 import useEmblaCarousel from "embla-carousel-react";
 import Autoplay from "embla-carousel-autoplay";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -5,6 +6,7 @@ import { galleryImageStyle, type GallerySettings } from "./ImageGallery";
 
 export interface Slide {
   id: string;
+  offer?: Offer;
   imageUrl: string;
   alt?: string;
   title?: string;
@@ -74,7 +76,7 @@ export function Slideshow({
                 className={`w-full ${imageSettings.imageAspect ? "" : heightClass} object-cover block`}
                 style={{ ...galleryImageStyle(imageSettings), aspectRatio: imageSettings.imageAspect ? galleryImageStyle(imageSettings).aspectRatio : undefined }}
               />
-              {(slide.title || slide.ctaLabel) && (
+              {(slide.title || slide.ctaLabel || slide.offer) && (
                 <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent px-8 py-6 text-white">
                   {slide.title && (
                     <h3 className="text-2xl font-bold mb-1 leading-tight">
@@ -84,6 +86,7 @@ export function Slideshow({
                   {slide.subtitle && (
                     <p className="text-sm opacity-85 mb-3">{slide.subtitle}</p>
                   )}
+                  {slide.offer && <Purchase offer={slide.offer} />}
                   {slide.ctaLabel && slide.ctaHref && (
                     <a
                       href={slide.ctaHref}
