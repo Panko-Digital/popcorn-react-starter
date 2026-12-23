@@ -1,3 +1,4 @@
+import { CheckoutReturn, PaymentsEnabled } from "./components/Purchase";
 /**
  * App
  *
@@ -129,6 +130,7 @@ function SiteShell() {
   }
 
   return (
+    <PaymentsEnabled.Provider value={site.paymentsEnabled}>
     <SiteDesignContext.Provider value={site.blueprint}>
     <div className="min-h-screen flex flex-col" style={style}>
       <ErrorBoundary>
@@ -136,6 +138,7 @@ function SiteShell() {
       </ErrorBoundary>
 
       <main className="flex-1">
+        <CheckoutReturn />
         <SiteRoutes site={site} />
       </main>
 
@@ -144,6 +147,7 @@ function SiteShell() {
       </ErrorBoundary>
     </div>
     </SiteDesignContext.Provider>
+    </PaymentsEnabled.Provider>
   );
 }
 

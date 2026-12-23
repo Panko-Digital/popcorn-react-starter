@@ -1,9 +1,11 @@
+import { Purchase, type Offer } from "./Purchase";
 import useEmblaCarousel from "embla-carousel-react";
 import { useCallback, useEffect, useState, type CSSProperties } from "react";
 import { galleryImageStyle, galleryGapSize, type GallerySettings } from "./ImageGallery";
 
 export interface CarouselItem {
   id: string;
+  offer?: Offer;
   title: string;
   description?: string;
   imageUrl?: string;
@@ -105,7 +107,7 @@ export function Carousel({
                     style={galleryImageStyle(imageSettings)}
                   />
                 )}
-                {(item.title || item.description || item.caption || item.link) && <div className="flex flex-col flex-1" style={{ padding: "var(--site-card-padding)" }}>
+                {(item.title || item.description || item.caption || item.link || item.offer) && <div className="flex flex-col flex-1" style={{ padding: "var(--site-card-padding)" }}>
                   {item.title && (
                   <h3 className="font-semibold text-lg mb-2 leading-snug">
                     {item.title}
@@ -121,6 +123,7 @@ export function Carousel({
                       {item.caption}
                     </p>
                   )}
+                  {item.offer && <Purchase offer={item.offer} />}
                   {item.link && (
                     <a
                       href={item.link}

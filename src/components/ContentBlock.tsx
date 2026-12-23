@@ -512,19 +512,20 @@ function ElementGallery({ el }: { el: CMSElement }) {
     src: item.publicUrl || item.url || item.mediaUrl || "",
     alt: item.altText || item.originalFilename || item.title || "",
     caption: item.caption || item.title || undefined,
+    offer: item.collectionItemId && item.priceCents ? {
+      collectionItemId: item.collectionItemId, priceCents: item.priceCents,
+      currency: item.currency, sold: item.sold,
+    } : undefined,
   }));
 
-  if (el.config?.display === "slideshow") {
-    return <Slideshow slides={galleryImages.map((image: { id: string; src: string; alt: string; caption?: string }) => ({
-      id: image.id, imageUrl: image.src, alt: image.alt,
+  if (el.config?.display === "slideshow" || el.config?.display === "carousel") {
+    const slides = galleryImages.map((image: (typeof galleryImages)[number]) => ({
+      id: image.id, imageUrl: image.src, alt: image.alt, offer: image.offer,
       title: settings.showCaptions === false ? "" : image.caption || image.alt,
-    }))} imageSettings={settings} />;
-  }
-  if (el.config?.display === "carousel") {
-    return <Carousel items={galleryImages.map((image: { id: string; src: string; alt: string; caption?: string }) => ({
-      id: image.id, imageUrl: image.src, alt: image.alt,
-      title: settings.showCaptions === false ? "" : image.caption || image.alt,
-    }))} slidesPerView={settings.columns} imageSettings={settings} />;
+    }));
+    return el.config.display === "slideshow"
+      ? <Slideshow slides={slides} imageSettings={settings} />
+      : <Carousel items={slides} slidesPerView={settings.columns} imageSettings={settings} />;
   }
 
   return (
