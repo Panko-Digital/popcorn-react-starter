@@ -132,6 +132,34 @@ describe("builder component composition", () => {
     expect(html).toContain(`--site-image-foreground:${foreground}`);
   });
 
+  it("opts generated sections into the theme without changing CMS markup", () => {
+    const render = (composition?: string) => renderToStaticMarkup(
+      <Section block={block} index={0} blueprint={{
+        layout: { composition }, theme: { visualStyle: "editorial" },
+        sections: [{ ref: "intro", layout: "hero-split", heroVariant: "split-left" }],
+      } as SiteBlueprint} />,
+    );
+    const generated = render("editorial");
+    expect(generated).toContain('data-art="editorial"');
+    expect(generated.replace(/ data-(art|layout|composition|surface)="[^"]*"/g, "")).toBe(render());
+  });
+
+  it("keeps ornaments decorative and leaves authored surfaces alone", () => {
+    const render = (backgroundColour?: string) => renderToStaticMarkup(
+      <Section index={0} block={{ ...block, elements: [
+        { id: "title", type: "heading", content: "Garden studio", order: 0 },
+      ] }} blueprint={{
+        layout: { composition: "editorial" },
+        theme: { visualStyle: "warm", texture: "paper" },
+        sections: [{ ref: "intro", layout: "hero", backgroundColour }],
+      } as unknown as SiteBlueprint} />,
+    );
+    expect(render()).toContain('aria-hidden="true" class="site-ornament"');
+    expect(render()).toContain('data-texture="paper"');
+    expect(render("#ffeecc")).not.toContain("data-surface");
+    expect(render("#ffeecc")).toContain("Garden studio");
+  });
+
   it.each(["dark", "light"])("pins %s gradients across the section or full-bleed image", tone => {
     for (const layout of ["single-column", "hero-split"]) {
       for (const [pin, stop] of [["top", "30%"], ["middle", "65%"], ["bottom", "70%"]]) {
@@ -248,11 +276,14 @@ describe("builder component composition", () => {
         block={{ ...block, elements: [{ ...block.elements[0] }] }}
         index={0}
         blueprint={{
+          layout: { composition: "cinematic" },
+          theme: { visualStyle: "luxury", animation: "smooth" },
           sections: [{ ref: "intro", layout: "hero-split", heroVariant: "full-bleed",
             backgroundImage: "https://example.test/hero.jpg" }],
-        } as SiteBlueprint}
+        } as unknown as SiteBlueprint}
       />,
     );
+    expect(html).not.toContain("data-motion");
     expect(html).toContain("hero.jpg");
     expect(html).toContain("Change background image");
     expect(html).toContain("rgba(0,0,0,0.8)");
@@ -448,15 +479,17 @@ describe("builder component composition", () => {
         ],
         blueprint: {
           colours: { primary: "#064e2a" },
+          theme: { visualStyle: "editorial", linkHoverEffect: "underline-slide" },
           header: { style, hasLogo: true, backgroundColour: "#064e2a", textColour: "#ffffff" },
           metadata: { title: "Business" },
-        } as SiteBlueprint,
+        } as unknown as SiteBlueprint,
       };
       const html = renderToStaticMarkup(
         <MemoryRouter>
           <SiteHeader site={site} />
         </MemoryRouter>,
       );
+      expect(html).toContain('data-link-effect="underline-slide"');
       expect(html).toContain(`data-header-style="${style}"`);
       expect(html).toContain("Logo placeholder");
       expect(html).toContain("Choose logo");

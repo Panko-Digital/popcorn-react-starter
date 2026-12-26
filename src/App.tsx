@@ -25,7 +25,7 @@ import { useSite } from "./hooks/useSite";
 import { blueprintToCssVariables, useBlueprintFonts, SiteDesignContext } from "./lib/blueprint";
 import { CmsPage } from "./pages/CmsPage";
 import { SiteHeader } from "./components/SiteHeader";
-import { SiteFooter } from "./components/SiteFooter";
+import { SiteFooter, FooterSlot } from "./components/SiteFooter";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import type { SiteMetadata } from "./lib/api";
 import { previewSnapshot } from "./lib/api";
@@ -98,6 +98,7 @@ function SiteRoutes({ site }: { site: SiteMetadata }) {
 }
 
 function SiteShell() {
+  const [footerSlot, setFooterSlot] = useState<HTMLDivElement | null>(null);
   const { site, isLoading, isError } = useSite();
 
   useBlueprintFonts(site?.blueprint);
@@ -140,11 +141,11 @@ function SiteShell() {
       <div className="flex min-w-0 flex-1 flex-col">
         <main className="flex-1">
           <CheckoutReturn />
-          <SiteRoutes site={site} />
+          <FooterSlot.Provider value={footerSlot}><SiteRoutes site={site} /></FooterSlot.Provider>
         </main>
 
         <ErrorBoundary>
-          <SiteFooter site={site} />
+          <SiteFooter site={site} signupRef={setFooterSlot} />
         </ErrorBoundary>
       </div>
     </div>

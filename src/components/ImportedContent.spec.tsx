@@ -272,12 +272,21 @@ describe("site header call to action", () => {
   const renderHeader = (cta: unknown) =>
     renderRouted(<SiteHeader site={siteWith({ header: { style: "horizontal", cta } })} />);
 
+  it("corrects matching menu colours and checks a light CTA separately", () => {
+    const html = renderRouted(<SiteHeader site={siteWith({
+      colours: { primary: "#ffdf00" },
+      header: { backgroundColour: "#111", textColour: "#111", cta: { label: "Book", href: "/book" } },
+    })} />);
+    expect(html).toContain("background-color:#111111;color:#ffffff");
+    expect(anchor(html, "Book")).toContain("background-color:#ffdf00;color:#000000");
+  });
+
   it("renders header.cta as a primary button link after the navigation", () => {
     const html = renderHeader({ label: "Book now", href: "/contact" });
     const cta = anchor(html, "Book now");
     expect(cta).toContain('href="/contact"');
     expect(cta).toContain("hidden md:inline-flex");
-    expect(cta).toContain("background-color:var(--site-primary)");
+    expect(cta).toContain("background-color:#4f46e5;color:#ffffff");
     expect(cta).toContain("border-radius:var(--site-button-radius)");
     expect(html.indexOf("Book now")).toBeGreaterThan(html.indexOf("</nav>"));
   });

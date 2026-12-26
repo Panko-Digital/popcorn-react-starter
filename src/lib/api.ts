@@ -192,6 +192,7 @@ export interface SiteBlueprint {
     layout: {
         maxWidth: string;
         sectionPadding: string;
+        composition?: string;
         containerStyle?: string;
         readingWidth?: string;
     };

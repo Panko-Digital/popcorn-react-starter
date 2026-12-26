@@ -165,6 +165,14 @@ export function Section({ block, index, blueprint, isPageLead = false, pageSlug 
   if (elements.length === 0 && !sectionBlueprint?.backgroundImage && !(previewSnapshot && sectionBlueprint?.backgroundImagePlaceholder)) return null;
 
   const layout = blueprintLayoutFor(block, blueprint) || inferSectionLayout(block, index);
+  const motion = blueprint?.theme?.animation;
+  const design = blueprint?.layout?.composition ? {
+    "data-role": block.role || undefined,
+    "data-motion": !previewSnapshot && (motion === "smooth" || motion === "expressive") ? motion : undefined,
+    "data-art": blueprint.theme?.visualStyle,
+    "data-layout": layout,
+    "data-composition": blueprint.layout.composition,
+  } : {};
   const parts = partition(elements);
   const anchorId = block.ref === pageSlug ? undefined : block.ref || undefined;
   const centered = layout === "hero" || layout === "cta"
@@ -178,6 +186,14 @@ export function Section({ block, index, blueprint, isPageLead = false, pageSlug 
   const fullBleedImage = layout === "hero-split" && sectionBlueprint?.heroVariant === "full-bleed"
     ? sectionBlueprint?.backgroundImage || parts.media.find(el => el.type === "image" && el.mediaUrl)?.mediaUrl
     : undefined;
+  const art = design["data-art"];
+  const texture = blueprint?.theme?.texture;
+  const surface = art && !hasBackground && !sectionBlueprint?.backgroundColour && !fullBleedImage
+    ? { "data-surface": tinted ? "shade" : "base", "data-texture": typeof texture === "string" ? texture : undefined }
+    : {};
+  const ornament = art && art !== "minimal" && parts.headings.length > 0
+    ? <span aria-hidden="true" className="site-ornament" />
+    : null;
   const configuredTreatment = sectionBlueprint?.backgroundTreatment;
   const treatment = isBackgroundStyle(configuredTreatment)
     ? configuredTreatment : "dark";
@@ -231,8 +247,14 @@ export function Section({ block, index, blueprint, isPageLead = false, pageSlug 
     </div>
   );
 
+  // A dedicated banner or footer signup does not need a full hero's spacing.
+  if (elements.length === 1 && ((elements[0].type === "text" && elements[0].config?.display === "announcement") ||
+      (elements[0].type === "form" && elements[0].config?.display === "footer"))) {
+    return <div id={anchorId}><BlockElement el={elements[0]} /></div>;
+  }
+
   const inner = (children: React.ReactNode) => (
-    <section
+    <section {...design} {...surface}
       id={anchorId}
       aria-label={block.name || block.ref || undefined}
       data-image-protected={protectText || undefined}
@@ -269,6 +291,7 @@ export function Section({ block, index, blueprint, isPageLead = false, pageSlug 
     case "hero":
       return inner(
         <div className={`flex flex-col gap-5 max-w-3xl ${centered ? "items-center text-center mx-auto" : "items-start text-left"}`}>
+          {ornament}
           {parts.headings.map(leadHeading)}
           {parts.body.map((el) => (
             <BlockElement key={el.id} el={el} />
@@ -303,6 +326,7 @@ export function Section({ block, index, blueprint, isPageLead = false, pageSlug 
       const position = sectionBlueprint?.heroTextPosition || "center";
       const text = (
         <div className={`relative z-10 flex flex-col gap-5 ${fullBleed ? "max-w-2xl" : ""}`}>
+          {ornament}
           {parts.headings.map(leadHeading)}
           {parts.body.map(el => <BlockElement key={el.id} el={el} />)}
           <div className={`flex flex-wrap gap-3 ${stacked || (fullBleed && !position.includes("left")) ? "justify-center" : ""}`}>
@@ -312,7 +336,7 @@ export function Section({ block, index, blueprint, isPageLead = false, pageSlug 
       );
       if (fullBleed) {
         return (
-          <section id={anchorId} aria-label={block.name} data-image-protected={protectText || undefined} style={protectText ? { color: foreground, "--site-image-foreground": foreground } as React.CSSProperties : undefined} className={`relative overflow-hidden px-6 py-24 ${fullHeight} ${!position.includes("left") ? "site-align-center" : ""}`}>
+          <section {...design} id={anchorId} aria-label={block.name} data-image-protected={protectText || undefined} style={protectText ? { color: foreground, "--site-image-foreground": foreground } as React.CSSProperties : undefined} className={`relative overflow-hidden px-6 py-24 ${fullHeight} ${!position.includes("left") ? "site-align-center" : ""}`}>
             <img src={backgroundImage} alt={image?.content || ""} className="absolute inset-0 w-full h-full object-cover" />
             {overlay && <div className="absolute inset-0" style={{ backgroundImage: overlay }} />}
             <div
@@ -346,7 +370,7 @@ export function Section({ block, index, blueprint, isPageLead = false, pageSlug 
           style={{ "--hero-columns": ratio === "5:4" ? "5fr 4fr" : ratio === "3:2" ? "3fr 2fr" : "1fr 1fr" } as React.CSSProperties}
         >
           <div className={left ? "md:order-2" : ""}>{text}</div>
-          <div className="flex flex-col gap-4">
+          <div data-hero-media="" className="flex flex-col gap-4">
             {parts.media.map((el) => (
               <BlockElement key={el.id} el={el} />
             ))}
@@ -375,7 +399,7 @@ export function Section({ block, index, blueprint, isPageLead = false, pageSlug 
             </div>
           )}
           {parts.cards.length > 0 && (
-            <div className={GRID_CLASS[columns] || GRID_CLASS[3]} style={{ gap: "var(--site-gap)" }}>
+            <div data-card-grid="" className={GRID_CLASS[columns] || GRID_CLASS[3]} style={{ gap: "var(--site-gap)" }}>
               {parts.cards.map((el) => (
                 <BlockElement key={el.id} el={el} />
               ))}
@@ -422,7 +446,7 @@ export function Section({ block, index, blueprint, isPageLead = false, pageSlug 
 
     case "contact-split":
       return inner(
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-10 lg:gap-14">
+        <div data-contact-grid="" className="grid grid-cols-1 md:grid-cols-2 gap-10 lg:gap-14">
           <div className="flex flex-col gap-4">
             {parts.headings.map(leadHeading)}
             {parts.body.map((el) => (
@@ -457,7 +481,7 @@ export function Section({ block, index, blueprint, isPageLead = false, pageSlug 
               ))}
             </div>
           )}
-          <div className={GRID_CLASS[columns]}>
+          <div data-card-grid="" className={GRID_CLASS[columns]}>
             {[...parts.media, ...parts.cards, ...parts.rest].map((el) => (
               <BlockElement key={el.id} el={el} />
             ))}
@@ -476,6 +500,7 @@ export function Section({ block, index, blueprint, isPageLead = false, pageSlug 
     case "cta":
       return inner(
         <div className={`flex flex-col gap-4 max-w-2xl ${centered ? "items-center text-center mx-auto" : "items-start text-left"}`}>
+          {ornament}
           {parts.headings.map(leadHeading)}
           {parts.body.map((el) => (
             <BlockElement key={el.id} el={el} />

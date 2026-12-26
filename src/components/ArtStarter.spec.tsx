@@ -178,6 +178,7 @@ describe("art starter public content", () => {
       </QueryClientProvider>,
     );
     expect(html).toContain("Get started");
+    expect(html).toContain('aria-haspopup="dialog"');
     expect(html).not.toContain('name="email"');
   });
 
