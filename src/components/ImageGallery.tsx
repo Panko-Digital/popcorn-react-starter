@@ -13,6 +13,7 @@ export interface GalleryImage {
 }
 
 export interface GallerySettings {
+  galleryBackgroundColour?: string;
   galleryLayout?: "grid" | "editorial" | "masonry";
   columns?: 2 | 3 | 4;
   mobileColumns?: 1 | 2;
@@ -33,6 +34,9 @@ interface ImageGalleryProps extends GallerySettings {
 export function gallerySettings(config: Record<string, unknown> | null = {}, defaults: GallerySettings = {}): GallerySettings {
   const settings = { ...defaults };
   if (!config) return settings;
+  if (typeof config.galleryBackgroundColour === "string" && /^#[0-9a-f]{6}$/i.test(config.galleryBackgroundColour)) {
+    settings.galleryBackgroundColour = config.galleryBackgroundColour;
+  }
   if (config.galleryLayout === "grid" || config.galleryLayout === "editorial" || config.galleryLayout === "masonry") settings.galleryLayout = config.galleryLayout;
   if (config.columns === 2 || config.columns === 3 || config.columns === 4) settings.columns = config.columns;
   if (config.mobileColumns === 1 || config.mobileColumns === 2) settings.mobileColumns = config.mobileColumns;
@@ -71,6 +75,7 @@ export function galleryGapSize(value?: GallerySettings["galleryGap"]) { return v
  */
 export function ImageGallery({
   images,
+  galleryBackgroundColour,
   columns = 3,
   mobileColumns = 1,
   galleryLayout = "grid",
@@ -86,6 +91,7 @@ export function ImageGallery({
   const [lightboxIdx, setLightboxIdx] = useState<number | null>(null);
 
 
+  const captionBackground = galleryBackgroundColour ? "rounded bg-black/75 px-2 py-1" : "";
   const isOpen = lightboxIdx !== null;
   const current = lightboxIdx !== null ? images[lightboxIdx] : null;
 
@@ -171,7 +177,7 @@ export function ImageGallery({
       {/* Lightbox portal */}
       {isOpen &&
         current &&
-        <SiteDialog kind="gallery" label="Image lightbox" dismiss={close}>
+        <SiteDialog backgroundColour={galleryBackgroundColour} kind="gallery" label="Image lightbox" dismiss={close}>
             {/* Close */}
             <button
               onClick={close}
@@ -210,14 +216,14 @@ export function ImageGallery({
 
             {/* Caption */}
             {current.caption && (
-              <p className="mt-3 text-white/85 text-sm max-w-[60ch] text-center">
+              <p className={`mt-3 text-white/85 text-sm max-w-[60ch] text-center ${captionBackground}`}>
                 {current.caption}
               </p>
             )}
 
-            {current.offer && <div className="text-white"><Purchase key={current.id} offer={current.offer} /></div>}
+            {current.offer && <div className={`text-white ${captionBackground}`}><Purchase key={current.id} offer={current.offer} /></div>}
             {/* Counter */}
-            <p aria-live="polite" className="mt-2 text-white/90 text-xs">
+            <p aria-live="polite" className={`mt-2 text-white/90 text-xs ${captionBackground}`}>
               {(lightboxIdx ?? 0) + 1} / {images.length}
             </p>
 

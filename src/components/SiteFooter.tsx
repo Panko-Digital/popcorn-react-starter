@@ -84,6 +84,8 @@ export function SiteFooter({ site, signupRef }: SiteFooterProps) {
 
   const footer = site.blueprint?.footer || {};
   const brand = site.blueprint?.metadata?.title || site.name;
+  const navigation = site.footerNavigation ?? site.navigation;
+  const wordmark = footer.wordmark ?? (["editorial", "showcase", "cinematic"].includes(site.blueprint?.layout?.composition || "") ? brand : "");
   const copyright = footer.copyrightText || `© ${new Date().getFullYear()} ${brand}`;
   const socialLinks = (Array.isArray(footer.socialLinks) ? footer.socialLinks : []).flatMap((entry) => {
     const platform = isRecord(entry) ? cleanText(entry.platform) : undefined;
@@ -108,8 +110,8 @@ export function SiteFooter({ site, signupRef }: SiteFooterProps) {
         className="mx-auto w-full flex flex-col gap-8"
         style={{ maxWidth: "var(--site-max-width)" }}
       >
-        {["editorial", "showcase", "cinematic"].includes(site.blueprint?.layout?.composition || "") &&
-          <div className="site-wordmark" aria-hidden="true">{brand}</div>}
+        {wordmark &&
+          <div className="site-wordmark" aria-hidden="true">{wordmark}</div>}
         {signupRef && <div ref={signupRef} className="empty:hidden" />}
         {(linkGroups.length > 0 || contact) && (
           <div className="grid gap-8" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(12rem, 1fr))" }}>
@@ -152,10 +154,10 @@ export function SiteFooter({ site, signupRef }: SiteFooterProps) {
           </div>
         )}
 
-        {site.navigation.length > 0 && (
+        {navigation.length > 0 && (
           <nav aria-label="Footer">
             <ul className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
-              {site.navigation.map((item) => (
+              {navigation.map((item) => (
                 <li key={item.slug}>
                   <Link to={item.path} className="hover:opacity-70 transition-opacity">
                     {item.label}
