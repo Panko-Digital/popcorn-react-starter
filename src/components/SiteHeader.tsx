@@ -9,6 +9,7 @@ import { Link, useLocation } from "react-router-dom";
 import { Menu, X } from "lucide-react";
 import { previewSnapshot, type SiteMetadata } from "../lib/api";
 import { labelledLink } from "../lib/untrusted";
+import { menuColours } from "../lib/menuContrast";
 import { SiteLink } from "./SiteLink";
 
 interface SiteHeaderProps {
@@ -16,9 +17,7 @@ interface SiteHeaderProps {
 }
 
 // Same look as the primary `button` element
-const CTA_CLASS = "items-center justify-center rounded-md px-5 py-2 text-sm font-medium text-white whitespace-nowrap transition-opacity hover:opacity-90";
-const CTA_STYLE = { backgroundColor: "var(--site-primary)", color: "#fff", borderRadius: "var(--site-button-radius)" };
-
+const CTA_CLASS = "items-center justify-center rounded-md px-5 py-2 text-sm font-medium whitespace-nowrap hover:underline underline-offset-4";
 export function SiteHeader({ site }: SiteHeaderProps) {
   const [open, setOpen] = useState(false);
   const location = useLocation();
@@ -27,12 +26,16 @@ export function SiteHeader({ site }: SiteHeaderProps) {
 
   const { blueprint, navigation, homeSlug } = site;
   const header = blueprint?.header || {};
+  const palette = blueprint?.colours;
+  const menu = menuColours(header.backgroundColour, header.textColour || palette?.text || "#111827", palette?.background);
   const brand = blueprint?.metadata?.title || site.name;
   const cta = labelledLink(header.cta);
 
   const sticky = header.sticky !== false;
   const showBorder = header.borderBottom !== false;
   const style = header.style || "horizontal";
+  const effect = blueprint?.theme?.linkHoverEffect;
+  const family = blueprint?.layout?.composition && blueprint.theme?.visualStyle;
   const sidebar = style === "sidebar";
   const compact = style === "hamburger" || style === "minimal";
   const centered = style === "centered";
@@ -42,7 +45,12 @@ export function SiteHeader({ site }: SiteHeaderProps) {
     (location.pathname === "/" && !location.hash && slug === homeSlug);
 
   const ctaLink = (className: string, onClick?: () => void) => cta && (
-    <SiteLink link={cta.link} className={`${className} ${CTA_CLASS}`} style={CTA_STYLE} onClick={onClick}>
+    <SiteLink link={cta.link} className={`${className} ${CTA_CLASS}`} style={{
+      ...menuColours(palette?.primary, "#ffffff", "#4f46e5"),
+      borderRadius: "var(--site-button-radius)",
+      outlineColor: menu.color,
+      border: "1px solid currentColor",
+    }} onClick={onClick}>
       {cta.label}
     </SiteLink>
   );
@@ -63,10 +71,11 @@ export function SiteHeader({ site }: SiteHeaderProps) {
   return (
     <header
       data-header-style={style}
+      data-menu-family={family || undefined}
+      data-link-effect={typeof effect === "string" ? effect : undefined}
       className={`${sidebar ? "max-h-dvh overflow-y-auto lg:sticky lg:top-0 lg:h-dvh lg:w-64 lg:shrink-0 lg:self-start lg:z-40" : ""} ${sticky ? "sticky top-0 z-40" : ""} ${header.blur ? "backdrop-blur" : ""} ${style === "floating" ? "mx-4 my-3 rounded-2xl shadow-lg" : ""}`}
       style={{
-        backgroundColor: header.backgroundColour || "var(--site-background)",
-        color: header.textColour || "var(--site-text)",
+        ...menu,
         borderBottom: showBorder && !sidebar ? "1px solid var(--site-border)" : undefined,
       }}
     >
@@ -98,7 +107,7 @@ export function SiteHeader({ site }: SiteHeaderProps) {
         {navigation.length > 0 ? (
           <>
             <nav aria-label="Main" className={compact ? "hidden" : sidebar ? "hidden w-full lg:block" : "hidden md:block"}>
-              <ul className={sidebar ? "flex flex-col gap-1 break-words text-base" : "flex items-center gap-6 text-sm"}>
+              <ul className={sidebar ? "flex flex-col gap-1 break-words text-base" : "flex flex-wrap items-center justify-center gap-x-6 gap-y-3 text-sm"}>
                 {navigation.map((item) => (
                   <li key={item.slug}>
                     <Link

@@ -1,3 +1,4 @@
+import { createContext } from "react";
 /**
  * SiteFooter
  *
@@ -10,7 +11,10 @@ import type { SiteMetadata } from "../lib/api";
 import { cleanText, isRecord, labelledLink, safeLink, type SafeLink } from "../lib/untrusted";
 import { SiteLink } from "./SiteLink";
 
+export const FooterSlot = createContext<HTMLDivElement | null>(null);
+
 interface SiteFooterProps {
+  signupRef?: (node: HTMLDivElement | null) => void;
   site?: SiteMetadata;
 }
 
@@ -75,7 +79,7 @@ function phoneHref(phone: string): string | undefined {
 
 const emailHref = (email: string) => /^[\w.+-]+@[\w-]+(\.[\w-]+)+$/.test(email) ? `mailto:${email}` : undefined;
 
-export function SiteFooter({ site }: SiteFooterProps) {
+export function SiteFooter({ site, signupRef }: SiteFooterProps) {
   if (!site) return null;
 
   const footer = site.blueprint?.footer || {};
@@ -92,7 +96,7 @@ export function SiteFooter({ site }: SiteFooterProps) {
   const email = contact?.email ? emailHref(contact.email) : undefined;
 
   return (
-    <footer
+    <footer data-footer={site.blueprint?.layout?.composition}
       className="mt-auto px-4 py-12"
       style={{
         backgroundColor: footer.backgroundColour || "var(--site-muted)",
@@ -104,6 +108,9 @@ export function SiteFooter({ site }: SiteFooterProps) {
         className="mx-auto w-full flex flex-col gap-8"
         style={{ maxWidth: "var(--site-max-width)" }}
       >
+        {["editorial", "showcase", "cinematic"].includes(site.blueprint?.layout?.composition || "") &&
+          <div className="site-wordmark" aria-hidden="true">{brand}</div>}
+        {signupRef && <div ref={signupRef} className="empty:hidden" />}
         {(linkGroups.length > 0 || contact) && (
           <div className="grid gap-8" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(12rem, 1fr))" }}>
             {linkGroups.map((group, index) => (

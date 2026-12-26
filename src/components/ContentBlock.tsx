@@ -57,7 +57,13 @@ import { SiteDesignContext, componentDesignVariables } from "../lib/blueprint";
 import { Slideshow } from "./Slideshow";
 import { Carousel } from "./Carousel";
 import { useQuery } from "@tanstack/react-query";
-import { useContext, useEffect, useState, type ReactNode } from "react";
+import { Advertisement, Promotion, usePromotion } from "./Promotions";
+import { createPortal } from "react-dom";
+import { FooterSlot } from "./SiteFooter";
+import { CountUp } from "./CountUp";
+import { SiteDialog } from "./SiteDialog";
+import { menuColours } from "../lib/menuContrast";
+import { useContext, useState, type ReactNode } from "react";
 import { fetchMediaCollection, fetchPublicForm, submitPublicForm, previewSnapshot, FormSubmissionError } from "../lib/api";
 import { containsIframe, resolveHref } from "../lib/content-utils";
 import { anchorProps, cleanText, safeLink } from "../lib/untrusted";
@@ -330,7 +336,7 @@ function ElementStat({ el }: { el: CMSElement }) {
           color: "var(--site-primary)",
         }}
       >
-        {label}
+        <CountUp label={String(label ?? "")} />
       </div>
       {description && (
         <p
@@ -379,7 +385,7 @@ function ElementImage({ el }: { el: CMSElement }) {
     </div>
   ) : null;
   return (
-    <figure className="w-full">
+    <figure className="w-full" data-frame={el.config?.display}>
       <img
         src={el.mediaUrl}
         alt={el.caption || el.content || ""}
@@ -402,19 +408,25 @@ function ElementVideo({ el }: { el: CMSElement }) {
 
 function ElementList({ el }: { el: CMSElement }) {
   const items: CMSListItem[] = el.list?.items ?? [];
-  if (items.length === 0) return null;
+  if (items.length === 0) return previewSnapshot ? <p role="status">Add items to this collection to preview it.</p> : null;
   const sorted = [...items].sort((a, b) => (a.position ?? a.order ?? 0) - (b.position ?? b.order ?? 0));
+  if (el.config?.display === "testimonials") {
+    return <Carousel className="site-testimonials" slidesPerView={1} items={sorted.map(item => ({
+      id: item.id, title: item.title, description: item.content || undefined,
+      imageUrl: item.mediaUrl || undefined, alt: item.caption || item.title,
+    }))} />;
+  }
   if (el.config?.display === "carousel") {
     return <Carousel items={sorted.map(item => ({
       id: item.id, title: item.title, description: item.content || undefined,
-      imageUrl: item.mediaUrl || undefined, link: item.link || undefined,
+      imageUrl: item.mediaUrl || undefined, link: safeLink(item.link)?.href,
     }))} />;
   }
   if (el.config?.display === "slideshow" && sorted.every(item => item.mediaUrl)) {
     return <Slideshow slides={sorted.map(item => ({
       id: item.id, title: item.title, imageUrl: item.mediaUrl!,
       subtitle: item.content || undefined,
-      ctaLabel: item.link ? `View ${item.title}` : undefined, ctaHref: item.link || undefined,
+      ctaLabel: item.link ? `View ${item.title}` : undefined, ctaHref: safeLink(item.link)?.href,
     }))} />;
   }
   if (el.config?.display === "accordion") {
@@ -486,8 +498,8 @@ function ElementGallery({ el }: { el: CMSElement }) {
     queryFn: () => fetchMediaCollection(collectionId),
     enabled: typeof collectionId === "string" && collectionId.length > 0,
   });
-  if (isLoading) return <p>Loading images...</p>;
-  if (isError) return <p role="alert">Images could not be loaded. Please try again later.</p>;
+  if (isLoading) return <p className="site-loading" role="status">Loading images...</p>;
+  if (isError) return <p className="site-notice" role="alert">Images could not be loaded. Please try again later.</p>;
   // Media collection images from the API (config.mediaCollection or list items)
   const mc = (el as any).mediaCollection || (el.config as any)?.mediaCollection;
   const items = collection?.items.filter((item) => item.contentType.startsWith("image/")) || mc?.items || [];
@@ -675,21 +687,19 @@ function collectFormValues(target: HTMLFormElement, fields: PublicFormField[]) {
 function ElementForm({ id, config }: { id: string; config?: Record<string, any> }) {
   const [status, setStatus] = useState<"idle" | "sending" | "success" | "error">("idle");
   const [errorText, setErrorText] = useState("");
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = usePromotion(id, config);
   const { data: form, isLoading, isError } = useQuery({
     queryKey: ["form", id],
     queryFn: () => fetchPublicForm(id),
   });
 
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (event: KeyboardEvent) => event.key === "Escape" && setOpen(false);
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [open]);
+  const slot = useContext(FooterSlot);
+  const palette = useContext(SiteDesignContext)?.colours;
+  const button = menuColours(palette?.primary, "#ffffff", "#4f46e5");
+  const panel = menuColours(palette?.card, palette?.text || "#111827", palette?.background);
 
-  if (isLoading) return <p>Loading form...</p>;
-  if (isError || !form) return <p role="alert">The form could not be loaded. Please try again later.</p>;
+  if (isLoading) return <p className="site-loading" role="status">Loading form...</p>;
+  if (isError || !form) return <p className="site-notice" role="alert">The form could not be loaded. Please try again later.</p>;
 
   const settings = form.settings ?? {};
 
@@ -728,31 +738,40 @@ function ElementForm({ id, config }: { id: string; config?: Record<string, any> 
       {form.fields.map((field) => <FormFieldControl key={field.id} field={field} />)}
       <div hidden><label>Leave this field empty<input name={form.honeypotFieldName} tabIndex={-1} autoComplete="off" /></label></div>
       {previewSnapshot && <p className="text-sm" role="note">Preview only. Publish your site to test submissions.</p>}
-      <button type="submit" disabled={status === "sending" || Boolean(previewSnapshot)} className="rounded px-5 py-2 bg-[var(--site-primary)] text-white disabled:opacity-50">
+      <button type="submit" disabled={status === "sending" || Boolean(previewSnapshot)} style={button} className="site-button px-5 py-2 disabled:cursor-not-allowed">
         {status === "sending" ? "Sending..." : settings.submitButtonText || "Send"}
       </button>
-      {status === "success" && <p role="status">{settings.successMessage || "Thank you. Your message has been sent."}</p>}
-      {status === "error" && <p role="alert">{errorText}</p>}
+      {status === "success" && <p className="site-notice" role="status">{settings.successMessage || "Thank you. Your message has been sent."}</p>}
+      {status === "error" && <p className="site-notice" role="alert">{errorText}</p>}
     </form>
   );
 
-  const isModal = config?.display === "modal" || form.displayMode === "modal";
+  if (config?.display === "newsletter" || config?.display === "footer") {
+    const newsletter = <aside className="site-newsletter" style={panel}>
+      <h2>{form.name}</h2>{formElement}
+    </aside>;
+    return config.display === "footer" && slot ? createPortal(newsletter, slot) : newsletter;
+  }
+  const isModal = config?.display === "promotion" || config?.display === "modal" || form.displayMode === "modal";
   if (!isModal) return formElement;
 
   const triggerLabel = config?.triggerLabel || settings.triggerLabel || form.name || "Open form";
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} className="inline-flex items-center justify-center px-7 py-3.5 rounded-md font-medium text-white transition-opacity hover:opacity-90" style={{ backgroundColor: "var(--site-primary)" }}>
+      <button type="button" aria-haspopup="dialog" onClick={() => setOpen(true)} className="site-button inline-flex items-center justify-center px-7 py-3.5 font-medium hover:underline" style={button}>
         {triggerLabel}
       </button>
       {open && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={() => setOpen(false)}>
-          <div role="dialog" aria-modal="true" aria-label={form.name || triggerLabel} className="relative w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-xl p-6 shadow-xl" style={{ backgroundColor: "var(--site-card, #fff)", color: "var(--site-text)" }} onClick={(event) => event.stopPropagation()}>
-            <button type="button" aria-label="Close" onClick={() => setOpen(false)} className="absolute right-3 top-3 text-xl leading-none opacity-60 hover:opacity-100">×</button>
-            {form.name && <h2 className="mb-4 text-xl font-semibold" style={{ fontFamily: "var(--site-heading-font)" }}>{form.name}</h2>}
+        <SiteDialog kind="form" label={form.name || triggerLabel} dismiss={() => setOpen(false)}>
+          <div className="site-form-panel" style={panel}>
+            <div className="flex items-center justify-between gap-4 mb-5">
+              <h2 className="text-2xl font-semibold">{form.name || triggerLabel}</h2>
+              <button type="button" aria-label="Close" onClick={() => setOpen(false)}
+                className="shrink-0 w-11 h-11 border border-current rounded-full text-2xl">×</button>
+            </div>
             {formElement}
           </div>
-        </div>
+        </SiteDialog>
       )}
     </>
   );
@@ -818,7 +837,10 @@ function ElementContent({
   asPageTitle?: boolean;
 }) {
   switch (el.type) {
+    case "advertisement":
+      return <Advertisement el={el} />;
     case "text":
+      if (["promotion", "announcement"].includes(el.config?.display)) return <Promotion el={el} />;
       return <ElementText el={el} />;
     case "heading":
       return <ElementHeading el={el} asPageTitle={asPageTitle} />;
@@ -853,7 +875,7 @@ function ElementContent({
     case "gallery":
       return <ElementGallery el={el} />;
     case "form":
-      return el.formId ? <ElementForm id={el.formId} config={el.config || undefined} /> : <p role="alert">This form is not configured.</p>;
+      return el.formId ? <ElementForm id={el.formId} config={el.config || undefined} /> : <p className="site-notice" role="alert">This form is not configured.</p>;
     case "dynamic-content-reference":
       return <ElementDynamicContent el={el} />;
     // video-background is a full-screen decoration — use VideoBackground instead

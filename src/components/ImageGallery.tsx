@@ -1,6 +1,6 @@
 import { Purchase, type Offer } from "./Purchase";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+import { useCallback, useEffect, useState } from "react";
+import { SiteDialog } from "./SiteDialog";
 
 export interface GalleryImage {
   id: string;
@@ -84,7 +84,7 @@ export function ImageGallery({
   className = "",
 }: ImageGalleryProps) {
   const [lightboxIdx, setLightboxIdx] = useState<number | null>(null);
-  const closeBtnRef = useRef<HTMLButtonElement>(null);
+
 
   const isOpen = lightboxIdx !== null;
   const current = lightboxIdx !== null ? images[lightboxIdx] : null;
@@ -107,18 +107,13 @@ export function ImageGallery({
   useEffect(() => {
     if (!isOpen) return;
     const handler = (e: KeyboardEvent) => {
-      if (e.key === "Escape") close();
+
       if (e.key === "ArrowLeft") prev();
       if (e.key === "ArrowRight") next();
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
-  }, [isOpen, close, prev, next]);
-
-  // Focus trap: move focus to close button when lightbox opens
-  useEffect(() => {
-    if (isOpen) closeBtnRef.current?.focus();
-  }, [isOpen]);
+  }, [isOpen, prev, next]);
 
   if (!images.length) return null;
   const visibleColumns = Math.min(columns, images.length);
@@ -176,31 +171,22 @@ export function ImageGallery({
       {/* Lightbox portal */}
       {isOpen &&
         current &&
-        createPortal(
-          <div
-            className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-black/90 p-4"
-            onClick={(e) => {
-              if (e.target === e.currentTarget) close();
-            }}
-            role="dialog"
-            aria-modal="true"
-            aria-label="Image lightbox"
-          >
+        <SiteDialog kind="gallery" label="Image lightbox" dismiss={close}>
             {/* Close */}
             <button
-              ref={closeBtnRef}
               onClick={close}
               aria-label="Close lightbox"
-              className="absolute top-4 right-5 text-white/80 hover:text-white text-4xl leading-none bg-transparent border-0 cursor-pointer"
+              className="absolute top-4 right-5 text-white text-4xl leading-none bg-black/70 rounded-full w-11 h-11 border-0 cursor-pointer"
             >
               &times;
             </button>
 
             {/* Prev */}
             <button
+              hidden={images.length < 2}
               onClick={prev}
               aria-label="Previous image"
-              className="absolute left-4 top-1/2 -translate-y-1/2 w-12 h-12 flex items-center justify-center rounded-full bg-white/15 hover:bg-white/30 text-white border-0 cursor-pointer transition-colors"
+              className="absolute left-4 top-1/2 -translate-y-1/2 w-12 h-12 flex items-center justify-center rounded-full bg-black/70 hover:bg-black/90 text-white border-0 cursor-pointer transition-colors"
             >
               <svg
                 width="20"
@@ -231,15 +217,16 @@ export function ImageGallery({
 
             {current.offer && <div className="text-white"><Purchase key={current.id} offer={current.offer} /></div>}
             {/* Counter */}
-            <p className="mt-2 text-white/40 text-xs">
+            <p aria-live="polite" className="mt-2 text-white/90 text-xs">
               {(lightboxIdx ?? 0) + 1} / {images.length}
             </p>
 
             {/* Next */}
             <button
+              hidden={images.length < 2}
               onClick={next}
               aria-label="Next image"
-              className="absolute right-4 top-1/2 -translate-y-1/2 w-12 h-12 flex items-center justify-center rounded-full bg-white/15 hover:bg-white/30 text-white border-0 cursor-pointer transition-colors"
+              className="absolute right-4 top-1/2 -translate-y-1/2 w-12 h-12 flex items-center justify-center rounded-full bg-black/70 hover:bg-black/90 text-white border-0 cursor-pointer transition-colors"
             >
               <svg
                 width="20"
@@ -252,9 +239,7 @@ export function ImageGallery({
                 <polyline points="9 18 15 12 9 6" />
               </svg>
             </button>
-          </div>,
-          document.body,
-        )}
+        </SiteDialog>}
     </>
   );
 }
