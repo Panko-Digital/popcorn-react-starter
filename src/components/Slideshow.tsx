@@ -64,7 +64,7 @@ export function Slideshow({
     <div
       className={`relative overflow-hidden rounded-2xl bg-gray-900 ${className}`}
       data-gallery-display="slideshow"
-      style={{ borderRadius: "var(--site-radius)" }}
+      style={{ borderRadius: "var(--site-radius)", backgroundColor: imageSettings.galleryBackgroundColour }}
     >
       <div className="overflow-hidden" ref={emblaRef}>
         <div className="flex">

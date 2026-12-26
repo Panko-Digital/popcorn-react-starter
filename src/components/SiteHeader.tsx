@@ -24,7 +24,8 @@ export function SiteHeader({ site }: SiteHeaderProps) {
 
   if (!site) return null;
 
-  const { blueprint, navigation, homeSlug } = site;
+  const { blueprint, homeSlug } = site;
+  const navigation = site.headerNavigation ?? site.navigation;
   const header = blueprint?.header || {};
   const palette = blueprint?.colours;
   const menu = menuColours(header.backgroundColour, header.textColour || palette?.text || "#111827", palette?.background);

@@ -178,6 +178,7 @@ export interface SiteBlueprint {
         cta?: { label: string; href: string };
     };
     footer: {
+        wordmark?: string;
         columns?: number;
         hasNewsletter?: boolean;
         hasSocialLinks?: boolean;
@@ -218,6 +219,8 @@ export interface SiteMetadata {
     homeSlug: string;
     sectionSlugs?: string[];
     splash?: { slug: string; mode: "scroll-through" | "enter-button"; enterTo: string; enterLabel: string };
+    headerNavigation?: SiteNavigationItem[];
+    footerNavigation?: SiteNavigationItem[];
     navigation: SiteNavigationItem[];
     publishedUrl: string | null;
     publishedAt: string | null;

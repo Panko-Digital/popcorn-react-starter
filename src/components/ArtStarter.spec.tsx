@@ -104,7 +104,7 @@ describe("art starter public content", () => {
     });
     const render = (display?: string) => renderToStaticMarkup(
       <QueryClientProvider client={client}>
-        <BlockElement el={{ id: "gallery", type: "gallery", order: 0, content: "Artwork", config: { mediaCollectionId: "art", display } }} />
+        <BlockElement el={{ id: "gallery", type: "gallery", order: 0, content: "Artwork", config: { mediaCollectionId: "art", display, galleryBackgroundColour: "#f3eadc" } }} />
       </QueryClientProvider>,
     );
     for (const html of [render(), render("slideshow")]) {
@@ -113,6 +113,7 @@ describe("art starter public content", () => {
       expect(html).not.toContain("video.mp4");
     }
     expect(render("slideshow")).toContain("Next slide");
+    expect(render("slideshow")).toContain("background-color:#f3eadc");
   });
 
   it("renders the configured contact fields", () => {
