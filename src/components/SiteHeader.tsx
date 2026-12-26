@@ -112,7 +112,7 @@ export function SiteHeader({ site }: SiteHeaderProps) {
                 {navigation.map((item) => (
                   <li key={item.slug}>
                     <Link
-                      to={item.path}
+                      data-edit-menu={previewSnapshot ? "headerNavigation" : undefined} data-edit-slug={previewSnapshot ? item.slug : undefined} to={item.path}
                       aria-current={isActive(item.path, item.slug) ? "page" : undefined}
                       className="site-nav-link"
                     >
@@ -144,7 +144,7 @@ export function SiteHeader({ site }: SiteHeaderProps) {
             {navigation.map((item) => (
               <li key={item.slug}>
                 <Link
-                  to={item.path}
+                  data-edit-menu={previewSnapshot ? "headerNavigation" : undefined} data-edit-slug={previewSnapshot ? item.slug : undefined} to={item.path}
                   onClick={() => setOpen(false)}
                   aria-current={isActive(item.path, item.slug) ? "page" : undefined}
                   className="site-nav-link block py-2 text-sm"

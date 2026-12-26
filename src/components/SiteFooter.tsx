@@ -1,3 +1,4 @@
+import { previewSnapshot } from "../lib/api";
 import { createContext } from "react";
 /**
  * SiteFooter
@@ -159,7 +160,7 @@ export function SiteFooter({ site, signupRef }: SiteFooterProps) {
             <ul className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
               {navigation.map((item) => (
                 <li key={item.slug}>
-                  <Link to={item.path} className="hover:opacity-70 transition-opacity">
+                  <Link data-edit-menu={previewSnapshot ? "footerNavigation" : undefined} data-edit-slug={previewSnapshot ? item.slug : undefined} to={item.path} className="hover:opacity-70 transition-opacity">
                     {item.label}
                   </Link>
                 </li>

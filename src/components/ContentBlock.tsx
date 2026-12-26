@@ -896,7 +896,9 @@ export function BlockElement({ el, asPageTitle = false }: { el: CMSElement; asPa
   if (!previewSnapshot) return Object.keys(style).length ? <div style={style}>{content}</div> : content;
   const action = el.type === "gallery" ? "select-collection" : el.type === "video" ? "select-video" : "select-image";
   return (
-    <div className={`group/element relative min-w-0 ${editableMedia ? "w-full" : ""}`} style={style} data-element-id={el.id}>
+    <div className={`group/element relative min-w-0 ${editableMedia ? "w-full" : ""}`} style={style} data-element-id={el.id}
+      data-edit-version={previewSnapshot.textVersions?.[el.id]}
+      data-edit-kind={previewSnapshot.textVersions?.[el.id] != null ? el.type : undefined}>
       {content}
       {el.type === "dynamic-content-reference" && el.config?.dynamicContentTypeId &&
         (el.config.mapEnabled ?? el.config.displaySettings?.showMap ?? (el.dynamicContentType as any)?.schema?.displaySettings?.showMap) && (

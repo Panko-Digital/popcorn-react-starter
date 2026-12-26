@@ -12,6 +12,7 @@ interface SiteConfig {
     apiKey?: string;
     siteId?: string;
     preview?: {
+        textVersions?: Record<string, number>;
         site: SiteMetadata;
         pages: CMSPage[];
         forms: Record<string, PublicForm>;
