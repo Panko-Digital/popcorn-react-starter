@@ -304,6 +304,22 @@ describe("builder component composition", () => {
     expect(html).not.toContain("padding-block:var(--site-section-space)");
   });
 
+  it.each([true, false])("binds the gallery heading to the collection with images=%s", populated => {
+    const client = new QueryClient();
+    client.setQueryData(["media-collection", "shop"], {
+      name: "Ceramics",
+      items: populated ? [{ id: "cup", publicUrl: "/cup.jpg", contentType: "image/jpeg" }] : [],
+    });
+    const html = renderToStaticMarkup(
+      <QueryClientProvider client={client}>
+        <BlockElement el={{ id: "gallery", type: "gallery", content: "Products",
+          order: 0, config: { mediaCollectionId: "shop" } }} />
+      </QueryClientProvider>,
+    );
+    expect(html).toContain('data-edit-collection="shop">Ceramics</h3>');
+    expect(html).not.toContain("Products");
+  });
+
   it("renders a carousel placeholder without requiring a media collection", () => {
     const client = new QueryClient();
     const html = renderToStaticMarkup(

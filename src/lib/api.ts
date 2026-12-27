@@ -292,6 +292,7 @@ export const fetchFullPage = async (slug: string): Promise<CMSPage> => {
 };
 
 export interface MediaCollection {
+    name?: string;
     items: Array<{ id: string; publicUrl: string; altText?: string | null; originalFilename: string; contentType: string }>;
 }
 
