@@ -58,6 +58,20 @@ describe("builder component composition", () => {
     ],
   };
 
+  it.each(["hero", "hero-split", "cta", "cards-grid", "steps", "contact-split", "grid", "logos", "two-column"])(
+    "preserves interleaved editor order in %s", layout => {
+      const html = renderToStaticMarkup(
+        <Section index={0} blueprint={{ sections: [{ ref: block.ref, layout }] } as SiteBlueprint}
+          block={{ ...block, elements: [
+            { id: "title", type: "heading", content: "Late heading", order: 2 },
+            { id: "action", type: "button", content: "Middle action", order: 1 },
+            ...block.elements.map(el => el.type === "image" ? { ...el, order: 3 } : el),
+          ] }} />,
+      );
+      expect(html).toMatch(/Our business[\s\S]*Middle action[\s\S]*Late heading/);
+    },
+  );
+
   it("renders a visible editable image slot alongside existing text", () => {
     const html = renderToStaticMarkup(
       <Section

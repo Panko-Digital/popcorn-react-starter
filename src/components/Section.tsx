@@ -138,15 +138,7 @@ function partition(elements: CMSElement[]) {
   return {
     headings: elements.filter((e) => e.type === "heading"),
     body: elements.filter((e) => e.type === "text"),
-    ctas: elements.filter((e) => e.type === "button" || e.type === "link"),
     media: elements.filter((e) => MEDIA_TYPES.includes(e.type)),
-    cards: elements.filter((e) => CARD_TYPES.includes(e.type)),
-    rest: elements.filter(
-      (e) =>
-        !TEXT_TYPES.includes(e.type) &&
-        !MEDIA_TYPES.includes(e.type) &&
-        !CARD_TYPES.includes(e.type),
-    ),
   };
 }
 
@@ -268,20 +260,67 @@ export function Section({ block, index, blueprint, isPageLead = false, pageSlug 
     </section>
   );
 
-  const leadHeading = (el: CMSElement, i: number) => (
-    <BlockElement key={el.id} el={el} asPageTitle={isPageLead && i === 0} />
+  const copy = elements.filter(el => TEXT_TYPES.includes(el.type));
+  const visuals = elements.filter(el => !TEXT_TYPES.includes(el.type));
+  const extras = visuals.filter(el => !MEDIA_TYPES.includes(el.type));
+  const renderElement = (el: CMSElement) => (
+    <BlockElement key={el.id} el={el} asPageTitle={isPageLead && el === parts.headings[0]} />
   );
 
+  // Only adjacent elements can share a row without changing the editor order.
+  function flow(items: CMSElement[], justify = centered) {
+    function group(el: CMSElement) {
+      if (el.type === "button" || el.type === "link") return "actions";
+      if (layout === "logos" && el.type === "image") return "logos";
+      if (layout === "cards-grid" || layout === "logos") {
+        if (el.type === "text" || el.type === "heading") return "intro";
+        if (layout === "cards-grid" && MEDIA_TYPES.includes(el.type)) return "media";
+      }
+      if ((layout === "cards-grid" || layout === "steps") && CARD_TYPES.includes(el.type)) return "cards";
+      if ((layout === "grid" || layout === "three-column" || (layout === "two-column" && sectionBlueprint?.mediaLayout !== "stacked")) && !TEXT_TYPES.includes(el.type)) return "grid";
+      return "single";
+    }
+    const rows: React.ReactNode[] = [];
+    for (let i = 0; i < items.length;) {
+      const first = items[i++];
+      const kind = group(first);
+      if (kind === "single") {
+        rows.push(renderElement(first));
+        continue;
+      }
+      const row = [first];
+      while (i < items.length && group(items[i]) === kind) row.push(items[i++]);
+      if (kind === "logos") {
+        rows.push(<LogoStrip key={first.id} logos={row} />);
+        continue;
+      }
+      const columns = layout === "cards-grid" ? columnsFor(block, blueprint)
+        : layout === "two-column" || layout === "steps" ? 2 : 3;
+      const classes = kind === "actions" ? `flex flex-wrap gap-3 ${justify || layout === "logos" ? "justify-center" : ""}`
+        : kind === "intro" ? `flex flex-col gap-3 max-w-3xl ${layout === "logos" ? "mx-auto items-center text-center" : centered ? "mx-auto" : ""}`
+        : GRID_CLASS[kind === "media" ? Math.min(columns, 3) : columns];
+      rows.push(
+        <div key={first.id} className={classes}
+          data-card-grid={kind === "cards" || kind === "grid" ? "" : undefined}
+          style={layout === "cards-grid" && (kind === "cards" || kind === "media") ? { gap: "var(--site-gap)" } : undefined}>
+          {row.map(renderElement)}
+        </div>,
+      );
+    }
+    return rows;
+  }
+
   if (layout === "two-column" && parts.body.length > 0 && parts.media.length > 0) {
+    if (sectionBlueprint?.mediaLayout === "stacked") {
+      return inner(<div className="flex flex-col gap-10">{flow(elements)}</div>);
+    }
     return inner(
-      <div className={`${sectionBlueprint?.mediaLayout === "stacked" ? "flex flex-col" : "grid grid-cols-1 md:grid-cols-2"} gap-10 items-center`}>
-        <div className={`w-full flex flex-col gap-4 ${sectionBlueprint?.mediaLayout !== "stacked" && sectionBlueprint?.mediaPosition === "left" ? "md:order-2" : ""}`}>
-          {parts.headings.map(leadHeading)}
-          {parts.body.map(el => <BlockElement key={el.id} el={el} />)}
-          {parts.ctas.map(el => <BlockElement key={el.id} el={el} />)}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-10 items-center">
+        <div className={`w-full flex flex-col gap-4 ${sectionBlueprint?.mediaPosition === "left" ? "md:order-2" : ""}`}>
+          {flow(copy)}
         </div>
         <div className="w-full flex flex-col gap-4">
-          {[...parts.media, ...parts.cards, ...parts.rest].map(el => <BlockElement key={el.id} el={el} />)}
+          {visuals.map(renderElement)}
         </div>
       </div>,
     );
@@ -292,27 +331,7 @@ export function Section({ block, index, blueprint, isPageLead = false, pageSlug 
       return inner(
         <div className={`flex flex-col gap-5 max-w-3xl ${centered ? "items-center text-center mx-auto" : "items-start text-left"}`}>
           {ornament}
-          {parts.headings.map(leadHeading)}
-          {parts.body.map((el) => (
-            <BlockElement key={el.id} el={el} />
-          ))}
-          {parts.ctas.length > 0 && (
-            <div className={`flex flex-wrap gap-3 mt-2 ${centered ? "justify-center" : ""}`}>
-              {parts.ctas.map((el) => (
-                <BlockElement key={el.id} el={el} />
-              ))}
-            </div>
-          )}
-          {parts.media.map((el) => (
-            <div key={el.id} className="w-full mt-6">
-              <BlockElement el={el} />
-            </div>
-          ))}
-          {[...parts.cards, ...parts.rest].map((el) => (
-            <div key={el.id} className="w-full">
-              <BlockElement el={el} />
-            </div>
-          ))}
+          {flow(elements)}
         </div>,
       );
 
@@ -324,14 +343,18 @@ export function Section({ block, index, blueprint, isPageLead = false, pageSlug 
       const fullBleed = variant === "full-bleed" && Boolean(backgroundImage);
       const fullHeight = sectionBlueprint?.heroFullHeight ? "min-h-screen" : "";
       const position = sectionBlueprint?.heroTextPosition || "center";
+      if (stacked) {
+        return inner(
+          <div className={`flex flex-col gap-5 text-center ${fullHeight}`}>
+            {ornament}
+            {flow(elements, true)}
+          </div>,
+        );
+      }
       const text = (
         <div className={`relative z-10 flex flex-col gap-5 ${fullBleed ? "max-w-2xl" : ""}`}>
           {ornament}
-          {parts.headings.map(leadHeading)}
-          {parts.body.map(el => <BlockElement key={el.id} el={el} />)}
-          <div className={`flex flex-wrap gap-3 ${stacked || (fullBleed && !position.includes("left")) ? "justify-center" : ""}`}>
-            {parts.ctas.map(el => <BlockElement key={el.id} el={el} />)}
-          </div>
+          {flow(copy, fullBleed && !position.includes("left"))}
         </div>
       );
       if (fullBleed) {
@@ -354,9 +377,8 @@ export function Section({ block, index, blueprint, isPageLead = false, pageSlug 
                   }, "*")}
                 >Change image</button>
               )}
-              {(parts.media.some(el => el !== image) || parts.cards.length > 0 || parts.rest.length > 0) && withTextGradient(<>
-                {parts.media.filter(el => el !== image).map(el => <BlockElement key={el.id} el={el} />)}
-                {[...parts.cards, ...parts.rest].map(el => <BlockElement key={el.id} el={el} />)}
+              {visuals.some(el => el !== image) && withTextGradient(<>
+                {visuals.filter(el => el !== image).map(renderElement)}
               </>)}
             </div>
           </section>
@@ -366,7 +388,7 @@ export function Section({ block, index, blueprint, isPageLead = false, pageSlug 
       const ratio = sectionBlueprint?.splitRatio;
       return inner(
         <div
-          className={`${stacked || parts.media.length === 0 ? "flex flex-col text-center" : "grid grid-cols-1 md:grid-cols-[var(--hero-columns)]"} ${fullHeight} gap-10 lg:gap-14 items-center`}
+          className={`${parts.media.length === 0 ? "flex flex-col text-center" : "grid grid-cols-1 md:grid-cols-[var(--hero-columns)]"} ${fullHeight} gap-10 lg:gap-14 items-center`}
           style={{ "--hero-columns": ratio === "5:4" ? "5fr 4fr" : ratio === "3:2" ? "3fr 2fr" : "1fr 1fr" } as React.CSSProperties}
         >
           <div className={left ? "md:order-2" : ""}>{text}</div>
@@ -375,9 +397,9 @@ export function Section({ block, index, blueprint, isPageLead = false, pageSlug 
               <BlockElement key={el.id} el={el} />
             ))}
           </div>
-          {parts.cards.length + parts.rest.length > 0 && (
+          {extras.length > 0 && (
             <div className="md:col-span-2 flex flex-col gap-6">
-              {[...parts.cards, ...parts.rest].map((el) => (
+              {extras.map((el) => (
                 <BlockElement key={el.id} el={el} />
               ))}
             </div>
@@ -386,158 +408,29 @@ export function Section({ block, index, blueprint, isPageLead = false, pageSlug 
       );
     }
 
-    case "cards-grid": {
-      const columns = columnsFor(block, blueprint);
-      return inner(
-        <div className="flex flex-col gap-8">
-          {(parts.headings.length > 0 || parts.body.length > 0) && (
-            <div className={`flex flex-col gap-3 max-w-3xl ${centered ? "mx-auto" : ""}`}>
-              {parts.headings.map(leadHeading)}
-              {parts.body.map((el) => (
-                <BlockElement key={el.id} el={el} />
-              ))}
-            </div>
-          )}
-          {parts.cards.length > 0 && (
-            <div data-card-grid="" className={GRID_CLASS[columns] || GRID_CLASS[3]} style={{ gap: "var(--site-gap)" }}>
-              {parts.cards.map((el) => (
-                <BlockElement key={el.id} el={el} />
-              ))}
-            </div>
-          )}
-          {parts.media.length > 0 && (
-            <div className={GRID_CLASS[Math.min(columns, 3)] || GRID_CLASS[3]} style={{ gap: "var(--site-gap)" }}>
-              {parts.media.map((el) => (
-                <BlockElement key={el.id} el={el} />
-              ))}
-            </div>
-          )}
-          {parts.rest.map((el) => (
-            <BlockElement key={el.id} el={el} />
-          ))}
-          {parts.ctas.length > 0 && (
-            <div className={`flex flex-wrap gap-3 ${centered ? "justify-center" : ""}`}>
-              {parts.ctas.map((el) => (
-                <BlockElement key={el.id} el={el} />
-              ))}
-            </div>
-          )}
-        </div>,
-      );
-    }
-
+    case "cards-grid":
     case "steps":
-      return inner(
-        <div className="flex flex-col gap-8">
-          {parts.headings.map(leadHeading)}
-          {parts.body.map((el) => (
-            <BlockElement key={el.id} el={el} />
-          ))}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-            {parts.cards.map((el) => (
-              <BlockElement key={el.id} el={el} />
-            ))}
-          </div>
-          {[...parts.media, ...parts.ctas, ...parts.rest].map((el) => (
-            <BlockElement key={el.id} el={el} />
-          ))}
-        </div>,
-      );
+    case "logos":
+    case "two-column":
+    case "three-column":
+    case "grid":
+      return inner(<div className="flex flex-col gap-8">{flow(elements)}</div>);
 
     case "contact-split":
       return inner(
         <div data-contact-grid="" className="grid grid-cols-1 md:grid-cols-2 gap-10 lg:gap-14">
           <div className="flex flex-col gap-4">
-            {parts.headings.map(leadHeading)}
-            {parts.body.map((el) => (
-              <BlockElement key={el.id} el={el} />
-            ))}
-            {parts.ctas.map((el) => (
-              <BlockElement key={el.id} el={el} />
-            ))}
+            {flow(copy)}
           </div>
-          <div className="flex flex-col gap-6">
-            {[...parts.cards, ...parts.rest].map((el) => (
-              <BlockElement key={el.id} el={el} />
-            ))}
-            {parts.media.map((el) => (
-              <BlockElement key={el.id} el={el} />
-            ))}
-          </div>
+          <div className="flex flex-col gap-6">{visuals.map(renderElement)}</div>
         </div>,
       );
-
-    case "two-column":
-    case "three-column":
-    case "grid": {
-      const columns = layout === "three-column" ? 3 : layout === "grid" ? 3 : 2;
-      return inner(
-        <div className="flex flex-col gap-8">
-          {parts.headings.map(leadHeading)}
-          {parts.body.length > 0 && (
-            <div className={`max-w-3xl flex flex-col gap-3 ${centered ? "mx-auto" : ""}`}>
-              {parts.body.map((el) => (
-                <BlockElement key={el.id} el={el} />
-              ))}
-            </div>
-          )}
-          <div data-card-grid="" className={GRID_CLASS[columns]}>
-            {[...parts.media, ...parts.cards, ...parts.rest].map((el) => (
-              <BlockElement key={el.id} el={el} />
-            ))}
-          </div>
-          {parts.ctas.length > 0 && (
-            <div className={`flex flex-wrap gap-3 ${centered ? "justify-center" : ""}`}>
-              {parts.ctas.map((el) => (
-                <BlockElement key={el.id} el={el} />
-              ))}
-            </div>
-          )}
-        </div>,
-      );
-    }
 
     case "cta":
       return inner(
         <div className={`flex flex-col gap-4 max-w-2xl ${centered ? "items-center text-center mx-auto" : "items-start text-left"}`}>
           {ornament}
-          {parts.headings.map(leadHeading)}
-          {parts.body.map((el) => (
-            <BlockElement key={el.id} el={el} />
-          ))}
-          {parts.ctas.length > 0 && (
-            <div className={`flex flex-wrap gap-3 mt-2 ${centered ? "justify-center" : ""}`}>
-              {parts.ctas.map((el) => (
-                <BlockElement key={el.id} el={el} />
-              ))}
-            </div>
-          )}
-          {[...parts.media, ...parts.cards, ...parts.rest].map(el => <BlockElement key={el.id} el={el} />)}
-        </div>,
-      );
-
-    case "logos":
-      return inner(
-        <div className="flex flex-col gap-8">
-          {(parts.headings.length > 0 || parts.body.length > 0) && (
-            <div className="mx-auto flex max-w-3xl flex-col items-center gap-3 text-center">
-              {parts.headings.map(leadHeading)}
-              {parts.body.map((el) => (
-                <BlockElement key={el.id} el={el} />
-              ))}
-            </div>
-          )}
-          <LogoStrip logos={parts.media.filter((el) => el.type === "image")} />
-          {[...parts.media.filter((el) => el.type !== "image"), ...parts.cards, ...parts.rest].map((el) => (
-            <BlockElement key={el.id} el={el} />
-          ))}
-          {parts.ctas.length > 0 && (
-            <div className="flex flex-wrap justify-center gap-3">
-              {parts.ctas.map((el) => (
-                <BlockElement key={el.id} el={el} />
-              ))}
-            </div>
-          )}
+          {flow(elements)}
         </div>,
       );
 
@@ -545,9 +438,7 @@ export function Section({ block, index, blueprint, isPageLead = false, pageSlug 
     default:
       return inner(
         <div className="flex flex-col gap-6">
-          {elements.map((el, i) => (
-            <BlockElement key={el.id} el={el} asPageTitle={isPageLead && i === 0 && el.type === "heading"} />
-          ))}
+          {elements.map(renderElement)}
         </div>,
       );
   }
