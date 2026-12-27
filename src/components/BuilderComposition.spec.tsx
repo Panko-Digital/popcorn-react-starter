@@ -338,6 +338,7 @@ describe("builder component composition", () => {
     );
     expect(html).toContain("Carousel placeholder");
     expect(html).toContain("Choose gallery");
+    expect(html).toContain("Gallery settings");
     expect(html).not.toContain("Edit design");
   });
 
@@ -369,6 +370,7 @@ describe("builder component composition", () => {
     expect(html).toContain("photo.jpg");
     expect(html).toContain('aria-label="Next"');
     expect(html).toContain("Choose gallery");
+    expect(html).toContain("Gallery settings");
   });
 
   it.each(["grid", "editorial", "masonry"] as const)(

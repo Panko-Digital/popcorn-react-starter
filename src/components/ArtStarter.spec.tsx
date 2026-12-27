@@ -97,14 +97,15 @@ describe("art starter public content", () => {
   it("renders the same uploaded artwork as a slideshow and gallery", () => {
     const client = new QueryClient();
     client.setQueryData(["media-collection", "art"], {
+      galleryBackgroundColour: "#f3eadc",
       items: [
         { id: "image", publicUrl: "https://example.com/art.jpg", altText: "My painting", contentType: "image/jpeg" },
         { id: "video", publicUrl: "https://example.com/video.mp4", contentType: "video/mp4" },
       ],
     });
-    const render = (display?: string) => renderToStaticMarkup(
+    const render = (display?: string, colour?: string) => renderToStaticMarkup(
       <QueryClientProvider client={client}>
-        <BlockElement el={{ id: "gallery", type: "gallery", order: 0, content: "Artwork", config: { mediaCollectionId: "art", display, galleryBackgroundColour: "#f3eadc" } }} />
+        <BlockElement el={{ id: "gallery", type: "gallery", order: 0, content: "Artwork", config: { mediaCollectionId: "art", display, ...(colour && { galleryBackgroundColour: colour }) } }} />
       </QueryClientProvider>,
     );
     for (const html of [render(), render("slideshow")]) {
@@ -114,6 +115,7 @@ describe("art starter public content", () => {
     }
     expect(render("slideshow")).toContain("Next slide");
     expect(render("slideshow")).toContain("background-color:#f3eadc");
+    expect(render("slideshow", "#112233")).toContain("background-color:#112233");
   });
 
   it("renders the configured contact fields", () => {

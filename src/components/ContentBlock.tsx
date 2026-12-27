@@ -492,7 +492,6 @@ function ElementList({ el }: { el: CMSElement }) {
 
 function ElementGallery({ el }: { el: CMSElement }) {
   const blueprint = useContext(SiteDesignContext);
-  const settings = gallerySettings(el.config, blueprint?.theme);
   const collectionId = el.config?.mediaCollectionId;
   const { data: collection, isLoading, isError } = useQuery({
     queryKey: ["media-collection", collectionId],
@@ -503,6 +502,10 @@ function ElementGallery({ el }: { el: CMSElement }) {
   if (isError) return <p className="site-notice" role="alert">Images could not be loaded. Please try again later.</p>;
   // Media collection images from the API (config.mediaCollection or list items)
   const mc = (el as any).mediaCollection || (el.config as any)?.mediaCollection;
+  const settings = gallerySettings({
+    galleryBackgroundColour: collection?.galleryBackgroundColour ?? mc?.galleryBackgroundColour,
+    ...el.config,
+  }, blueprint?.theme);
   const items = collection?.items.filter((item) => item.contentType.startsWith("image/")) || mc?.items || [];
 
   // Fallback: if the element has a list with image items, use those
@@ -923,6 +926,19 @@ export function BlockElement({ el, asPageTitle = false }: { el: CMSElement; asPa
           onClick={() => window.parent.postMessage({
             type: "popcorn-preview-action", action: "manage-locations", collectionId: el.config?.dynamicContentTypeId,
           }, "*")}>Manage locations</button>
+      )}
+      {el.type === "gallery" && (
+        <button
+          type="button"
+          data-popcorn-control
+          className="relative z-10 mr-2 rounded border border-gray-900 bg-gray-900 px-3 py-1 text-xs font-medium text-white shadow-sm hover:bg-gray-700"
+          onClick={() => window.parent.postMessage({
+            type: "popcorn-preview-action", action: "edit-element",
+            elementId: el.id, elementType: el.type, config: el.config ?? {},
+          }, "*")}
+        >
+          Gallery settings
+        </button>
       )}
       {editableMedia && (
       <button
