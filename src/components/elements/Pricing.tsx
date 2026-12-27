@@ -1,3 +1,4 @@
+import { inlineText } from "../InlineText";
 import { Check } from "lucide-react";
 import type { CMSElement } from "../../lib/api";
 import { anchorProps, cleanText, safeLink } from "../../lib/untrusted";
@@ -51,12 +52,12 @@ export function ElementPricing({ el }: { el: CMSElement }) {
           className="self-start rounded-full px-3 py-1 text-xs font-medium text-white"
           style={{ backgroundColor: "var(--site-primary)" }}
         >
-          {badge}
+          {inlineText(el.id, "badge", badge)}
         </span>
       )}
       {name && (
         <h3 className="text-lg font-semibold" style={{ fontFamily: "var(--site-heading-font)" }}>
-          {name}
+          {inlineText(el.id, "content", name)}
         </h3>
       )}
       {price && (
@@ -66,7 +67,7 @@ export function ElementPricing({ el }: { el: CMSElement }) {
           </span>
           {period && (
             <span className="text-sm" style={{ color: "var(--site-muted-foreground)" }}>
-              {period}
+              {inlineText(el.id, "period", period)}
             </span>
           )}
         </p>
@@ -90,11 +91,11 @@ export function ElementPricing({ el }: { el: CMSElement }) {
         <div className="mt-auto pt-2">
           {link ? (
             <a {...anchorProps(link)} className={`${ctaClassName} cursor-pointer`} style={ctaStyle}>
-              {ctaLabel}
+              {inlineText(el.id, "ctaLabel", ctaLabel)}
             </a>
           ) : (
             <span className={ctaClassName} style={ctaStyle}>
-              {ctaLabel}
+              {inlineText(el.id, "ctaLabel", ctaLabel)}
             </span>
           )}
         </div>

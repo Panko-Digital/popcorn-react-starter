@@ -1,3 +1,4 @@
+import { inlineText, itemText } from "./InlineText";
 /**
  * ContentBlock
  *
@@ -51,7 +52,7 @@
  */
 
 import { VideoPlayer } from "./VideoPlayer";
-import { EnhancedCollection } from "./EnhancedCollection";
+import { EnhancedCollection, recordSource } from "./EnhancedCollection";
 import { ImageGallery, gallerySettings, galleryImageStyle } from "./ImageGallery";
 import { SiteDesignContext, componentDesignVariables } from "../lib/blueprint";
 import { Slideshow } from "./Slideshow";
@@ -217,7 +218,7 @@ function ElementCard({ el }: { el: CMSElement }) {
           className="font-semibold mb-2"
           style={{ fontFamily: "var(--site-heading-font)" }}
         >
-          {el.content}
+          {inlineText(el.id, "content", el.content)}
         </h3>
       )}
       {description && (
@@ -225,7 +226,7 @@ function ElementCard({ el }: { el: CMSElement }) {
           className="text-sm"
           style={{ color: "var(--site-muted-foreground)" }}
         >
-          {description}
+          {inlineText(el.id, "description", description)}
         </p>
       )}
       {href && (
@@ -261,7 +262,7 @@ function ElementStep({ el }: { el: CMSElement }) {
             className="font-semibold mb-1"
             style={{ fontFamily: "var(--site-heading-font)" }}
           >
-            {el.content}
+            {inlineText(el.id, "content", el.content)}
           </h3>
         )}
         {description && (
@@ -269,7 +270,7 @@ function ElementStep({ el }: { el: CMSElement }) {
             className="text-sm"
             style={{ color: "var(--site-muted-foreground)" }}
           >
-            {description}
+            {inlineText(el.id, "description", description)}
           </p>
         )}
       </div>
@@ -308,13 +309,13 @@ function ElementIconText({ el }: { el: CMSElement }) {
         />
       )}
       <div>
-        {label && <div className="font-medium mb-1">{content ? label : linked(label)}</div>}
+        {label && <div className="font-medium mb-1">{content ? inlineText(el.id, "label", label) : linked(inlineText(el.id, "label", label))}</div>}
         {content && (
           <p
             className="whitespace-pre-line text-sm"
             style={{ color: "var(--site-muted-foreground)" }}
           >
-            {linked(content)}
+            {linked(inlineText(el.id, "content", content))}
           </p>
         )}
       </div>
@@ -336,14 +337,14 @@ function ElementStat({ el }: { el: CMSElement }) {
           color: "var(--site-primary)",
         }}
       >
-        <CountUp label={String(label ?? "")} />
+        {previewSnapshot ? inlineText(el.id, el.config?.label ? "label" : "content", String(label ?? "")) : <CountUp label={String(label ?? "")} />}
       </div>
       {description && (
         <p
           className="mt-2 text-sm"
           style={{ color: "var(--site-muted-foreground)" }}
         >
-          {description}
+          {inlineText(el.id, "description", description)}
         </p>
       )}
     </div>
@@ -395,7 +396,7 @@ function ElementImage({ el }: { el: CMSElement }) {
       />
       {el.caption && el.config?.showCaptions !== false && (
         <figcaption className="mt-2 text-sm text-center italic" style={{ color: "var(--site-muted-foreground)" }}>
-          {el.caption}
+          {inlineText(el.id, "caption", el.caption)}
         </figcaption>
       )}
     </figure>
@@ -403,7 +404,7 @@ function ElementImage({ el }: { el: CMSElement }) {
 }
 
 function ElementVideo({ el }: { el: CMSElement }) {
-  return <VideoPlayer src={el.mediaUrl} caption={el.caption} />;
+  return <VideoPlayer elementId={el.id} src={el.mediaUrl} caption={el.caption} />;
 }
 
 function ElementList({ el }: { el: CMSElement }) {
@@ -412,19 +413,19 @@ function ElementList({ el }: { el: CMSElement }) {
   const sorted = [...items].sort((a, b) => (a.position ?? a.order ?? 0) - (b.position ?? b.order ?? 0));
   if (el.config?.display === "testimonials") {
     return <Carousel className="site-testimonials" slidesPerView={1} items={sorted.map(item => ({
-      id: item.id, title: item.title, description: item.content || undefined,
+      id: item.id, titleField: "title" as const, title: item.title, description: item.content || undefined,
       imageUrl: item.mediaUrl || undefined, alt: item.caption || item.title,
     }))} />;
   }
   if (el.config?.display === "carousel") {
     return <Carousel items={sorted.map(item => ({
-      id: item.id, title: item.title, description: item.content || undefined,
+      id: item.id, titleField: "title" as const, title: item.title, description: item.content || undefined,
       imageUrl: item.mediaUrl || undefined, link: safeLink(item.link)?.href,
     }))} />;
   }
   if (el.config?.display === "slideshow" && sorted.every(item => item.mediaUrl)) {
     return <Slideshow slides={sorted.map(item => ({
-      id: item.id, title: item.title, imageUrl: item.mediaUrl!,
+      id: item.id, titleField: "title" as const, title: item.title, imageUrl: item.mediaUrl!,
       subtitle: item.content || undefined,
       ctaLabel: item.link ? `View ${item.title}` : undefined, ctaHref: safeLink(item.link)?.href,
     }))} />;
@@ -435,10 +436,10 @@ function ElementList({ el }: { el: CMSElement }) {
         {sorted.map((item) => (
           <details key={item.id} className="group p-4">
             <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-medium">
-              {item.title}
+              {itemText(item.id, "title", item.title)}
               <span aria-hidden="true" className="transition-transform group-open:rotate-45">+</span>
             </summary>
-            {item.content && <p className="mt-3 text-sm whitespace-pre-line" style={{ color: "var(--site-image-foreground, var(--site-muted-foreground))" }}>{item.content}</p>}
+            {item.content && <p className="mt-3 text-sm whitespace-pre-line" style={{ color: "var(--site-image-foreground, var(--site-muted-foreground))" }}>{itemText(item.id, "content", item.content)}</p>}
           </details>
         ))}
       </div>
@@ -451,8 +452,8 @@ function ElementList({ el }: { el: CMSElement }) {
       <article key={item.id} className="overflow-hidden rounded-xl border" style={{ backgroundColor: "var(--site-card)", color: "var(--site-text)", borderColor: "var(--site-border)" }}>
         {item.mediaUrl && <img src={item.mediaUrl} alt={item.caption || item.title} className="w-full aspect-[4/3] object-cover" loading="lazy" />}
         <div className="p-6">
-          <h3 className="font-semibold mb-2">{item.title}</h3>
-          {item.content && <p>{item.content}</p>}
+          <h3 className="font-semibold mb-2">{itemText(item.id, "title", item.title)}</h3>
+          {item.content && <p>{itemText(item.id, "content", item.content)}</p>}
           {item.link && /^(https?:\/\/|\/|#|mailto:|tel:)/.test(item.link) && <a className="inline-block mt-3 underline" href={item.link}>View {item.title}</a>}
         </div>
       </article>
@@ -477,10 +478,10 @@ function ElementList({ el }: { el: CMSElement }) {
             )}
             <div>
               {item.title && (
-                <p className="font-medium" style={{ color: "var(--site-image-foreground, #111827)" }}>{item.title}</p>
+                <p className="font-medium" style={{ color: "var(--site-image-foreground, #111827)" }}>{itemText(item.id, "title", item.title)}</p>
               )}
               {item.content && (
-                <p className="text-sm" style={{ color: "var(--site-image-foreground, #4b5563)" }}>{item.content}</p>
+                <p className="text-sm" style={{ color: "var(--site-image-foreground, #4b5563)" }}>{itemText(item.id, "content", item.content)}</p>
               )}
             </div>
           </li>
@@ -514,7 +515,7 @@ function ElementGallery({ el }: { el: CMSElement }) {
   const heading = title && (
     <h3 className="text-xl font-semibold mb-6" style={{ color: "var(--site-text)" }}
       data-edit-collection={previewSnapshot && name ? collectionId : undefined}>
-      {title}
+      {name ? title : inlineText(el.id, "content", title)}
     </h3>
   );
 
@@ -533,6 +534,7 @@ function ElementGallery({ el }: { el: CMSElement }) {
     id: item.id || item.mediaItemId || `img-${idx}`,
     src: item.publicUrl || item.url || item.mediaUrl || "",
     alt: item.altText || item.originalFilename || item.title || "",
+    captionField: items.length ? undefined : item.caption ? "caption" : "title",
     caption: item.caption || item.title || undefined,
     offer: item.collectionItemId && item.priceCents ? {
       collectionItemId: item.collectionItemId, priceCents: item.priceCents,
@@ -543,6 +545,7 @@ function ElementGallery({ el }: { el: CMSElement }) {
   if (el.config?.display === "slideshow" || el.config?.display === "carousel") {
     const slides = galleryImages.map((image: (typeof galleryImages)[number]) => ({
       id: image.id, imageUrl: image.src, alt: image.alt, offer: image.offer,
+      titleField: image.caption ? image.captionField : undefined,
       title: settings.showCaptions === false ? "" : image.caption || image.alt,
     }));
     return el.config.display === "slideshow"
@@ -609,7 +612,13 @@ function messageFor(field: PublicFormField, validity: ValidityState): string {
   return "";
 }
 
-function FormFieldControl({ field }: { field: PublicFormField }) {
+function formText(id: string, key: string, text: string, fieldId?: string) {
+  return previewSnapshot ? (
+    <span data-edit-form={id} data-form-key={key} data-form-field={fieldId}>{text}</span>
+  ) : text;
+}
+
+function FormFieldControl({ field, formId }: { field: PublicFormField; formId: string }) {
   const controlProps = {
     name: field.id,
     required: field.required,
@@ -622,14 +631,14 @@ function FormFieldControl({ field }: { field: PublicFormField }) {
     onChange: (event: React.ChangeEvent<FormControl>) => event.currentTarget.setCustomValidity(""),
   };
   const help = field.helpText ? (
-    <span id={`${field.id}-help`} className="mt-1 block text-xs font-normal opacity-70">{field.helpText}</span>
+    <span id={`${field.id}-help`} className="mt-1 block text-xs font-normal opacity-70">{formText(formId, "helpText", field.helpText, field.id)}</span>
   ) : null;
   const options = field.options ?? [];
 
   if ((field.type === "radio" || field.type === "checkbox") && options.length > 0) {
     return (
       <fieldset className="block text-sm" data-field={field.id} data-group-type={field.type} data-required={field.required || undefined}>
-        <legend className="font-medium">{field.label}</legend>
+        <legend className="font-medium">{formText(formId, "label", field.label, field.id)}</legend>
         <div className="mt-1 space-y-1">
           {options.map((option) => (
             <label key={option} className="flex items-center gap-2 font-normal">
@@ -654,7 +663,7 @@ function FormFieldControl({ field }: { field: PublicFormField }) {
       <label className="flex items-start gap-2 text-sm">
         <input {...controlProps} type="checkbox" value="yes" className="mt-1" defaultChecked={Boolean(field.defaultValue)} />
         <span>
-          {field.label}
+          {formText(formId, "label", field.label, field.id)}
           {help}
         </span>
       </label>
@@ -663,7 +672,7 @@ function FormFieldControl({ field }: { field: PublicFormField }) {
 
   return (
     <label className="block text-sm font-medium">
-      {field.label}
+      {formText(formId, "label", field.label, field.id)}
       {field.type === "textarea" ? (
         <textarea {...controlProps} {...constraintProps(field)} placeholder={field.placeholder} defaultValue={field.defaultValue} className="mt-1 block w-full rounded border p-2" />
       ) : field.type === "select" ? (
@@ -690,7 +699,7 @@ function collectFormValues(target: HTMLFormElement, fields: PublicFormField[]) {
   return values;
 }
 
-function ElementForm({ id, config }: { id: string; config?: Record<string, any> }) {
+function ElementForm({ id, elementId, config }: { id: string; elementId: string; config?: Record<string, any> }) {
   const [status, setStatus] = useState<"idle" | "sending" | "success" | "error">("idle");
   const [errorText, setErrorText] = useState("");
   const [open, setOpen] = usePromotion(id, config);
@@ -711,6 +720,7 @@ function ElementForm({ id, config }: { id: string; config?: Record<string, any> 
 
   const onSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (previewSnapshot) return;
     const target = event.currentTarget;
     const missingGroup = form.fields.find(
       (field) => field.type === "checkbox" && field.required && (field.options?.length ?? 0) > 0 &&
@@ -741,11 +751,11 @@ function ElementForm({ id, config }: { id: string; config?: Record<string, any> 
 
   const formElement = (
     <form onSubmit={onSubmit} className="w-full space-y-4">
-      {form.fields.map((field) => <FormFieldControl key={field.id} field={field} />)}
+      {form.fields.map((field) => <FormFieldControl formId={id} key={field.id} field={field} />)}
       <div hidden><label>Leave this field empty<input name={form.honeypotFieldName} tabIndex={-1} autoComplete="off" /></label></div>
       {previewSnapshot && <p className="text-sm" role="note">Preview only. Publish your site to test submissions.</p>}
-      <button type="submit" disabled={status === "sending" || Boolean(previewSnapshot)} style={button} className="site-button px-5 py-2 disabled:cursor-not-allowed">
-        {status === "sending" ? "Sending..." : settings.submitButtonText || "Send"}
+      <button type={previewSnapshot ? "button" : "submit"} disabled={status === "sending"} style={button} className="site-button px-5 py-2 disabled:cursor-not-allowed">
+        {status === "sending" ? "Sending..." : formText(id, "submitButtonText", settings.submitButtonText || "Send")}
       </button>
       {status === "success" && <p className="site-notice" role="status">{settings.successMessage || "Thank you. Your message has been sent."}</p>}
       {status === "error" && <p className="site-notice" role="alert">{errorText}</p>}
@@ -754,7 +764,7 @@ function ElementForm({ id, config }: { id: string; config?: Record<string, any> 
 
   if (config?.display === "newsletter" || config?.display === "footer") {
     const newsletter = <aside className="site-newsletter" style={panel}>
-      <h2>{form.name}</h2>{formElement}
+      <h2>{form.name && formText(id, "name", form.name)}</h2>{formElement}
     </aside>;
     return config.display === "footer" && slot ? createPortal(newsletter, slot) : newsletter;
   }
@@ -765,13 +775,13 @@ function ElementForm({ id, config }: { id: string; config?: Record<string, any> 
   return (
     <>
       <button type="button" aria-haspopup="dialog" onClick={() => setOpen(true)} className="site-button inline-flex items-center justify-center px-7 py-3.5 font-medium hover:underline" style={button}>
-        {triggerLabel}
+        {config?.triggerLabel ? inlineText(elementId, "triggerLabel", triggerLabel) : settings.triggerLabel ? formText(id, "triggerLabel", triggerLabel) : form.name ? formText(id, "name", form.name) : triggerLabel}
       </button>
       {open && (
         <SiteDialog kind="form" label={form.name || triggerLabel} dismiss={() => setOpen(false)}>
           <div className="site-form-panel" style={panel}>
             <div className="flex items-center justify-between gap-4 mb-5">
-              <h2 className="text-2xl font-semibold">{form.name || triggerLabel}</h2>
+              <h2 className="text-2xl font-semibold">{form.name ? formText(id, "name", form.name) : triggerLabel}</h2>
               <button type="button" aria-label="Close" onClick={() => setOpen(false)}
                 className="shrink-0 w-11 h-11 border border-current rounded-full text-2xl">×</button>
             </div>
@@ -807,6 +817,7 @@ function ElementDynamicContent({ el }: { el: CMSElement }) {
   const records = dct.records.map((r: any) => ({
     id: r.id,
     ...(r.data || r),
+    [recordSource]: previewSnapshot && r.data ? { type: dct.id, id: r.id } : undefined,
   }));
 
   return (
@@ -881,7 +892,7 @@ function ElementContent({
     case "gallery":
       return <ElementGallery el={el} />;
     case "form":
-      return el.formId ? <ElementForm id={el.formId} config={el.config || undefined} /> : <p className="site-notice" role="alert">This form is not configured.</p>;
+      return el.formId ? <ElementForm elementId={el.id} id={el.formId} config={el.config || undefined} /> : <p className="site-notice" role="alert">This form is not configured.</p>;
     case "dynamic-content-reference":
       return <ElementDynamicContent el={el} />;
     // video-background is a full-screen decoration — use VideoBackground instead

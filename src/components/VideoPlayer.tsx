@@ -1,3 +1,4 @@
+import { inlineText } from "./InlineText";
 /**
  * VideoPlayer
  *
@@ -38,6 +39,7 @@ interface VideoPlayerProps {
   /** Poster image shown before playback starts (e.g. a thumbnail screenshot) */
   poster?: string | null;
   /** Caption text rendered beneath the player */
+  elementId?: string;
   caption?: string | null;
   /** Additional className applied to the outer wrapper */
   className?: string;
@@ -58,6 +60,7 @@ const ASPECT_CLASSES: Record<
 export function VideoPlayer({
   src,
   poster,
+  elementId,
   caption,
   className = "",
   aspectRatio = "16/9",
@@ -91,7 +94,7 @@ export function VideoPlayer({
       </div>
       {caption && (
         <figcaption className="mt-2 text-sm text-gray-500 text-center italic">
-          {caption}
+          {elementId ? inlineText(elementId, "caption", caption) : caption}
         </figcaption>
       )}
     </figure>

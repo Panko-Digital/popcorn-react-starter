@@ -1,3 +1,4 @@
+import { inlineText } from "./InlineText";
 import { useEffect, useRef, useState } from "react";
 import { previewSnapshot, type CMSElement } from "../lib/api";
 import { cleanText, safeLink } from "../lib/untrusted";
@@ -22,8 +23,8 @@ export function Advertisement({ el }: { el: CMSElement }) {
     <small>Advertisement</small>
     <a href={href} target="_blank" rel="sponsored noopener noreferrer">
       {image && <img src={image} alt="" loading="lazy" referrerPolicy="no-referrer" />}
-      <strong>{text}</strong>
-      {cleanText(el.caption) && <span>{cleanText(el.caption)}</span>}
+      <strong>{inlineText(el.id, "content", text)}</strong>
+      {cleanText(el.caption) && <span>{inlineText(el.id, "caption", cleanText(el.caption))}</span>}
     </a>
   </aside>;
 }
@@ -56,14 +57,15 @@ export function Promotion({ el }: { el: CMSElement }) {
   const link = safeLink(el.config?.href);
   const text = cleanText(el.content);
   if (!text || dismissed) return null;
-  const copy = link ? <a className="underline underline-offset-4" href={link.href}>{text}</a> : text;
+  const body = inlineText(el.id, "content", text);
+  const copy = link ? <a className="underline underline-offset-4" href={link.href}>{body}</a> : body;
   if (el.config?.display === "announcement") return <aside className="site-announcement">
     <span>{copy}</span>
     <button type="button" aria-label="Dismiss announcement" onClick={() => dismiss(true)}>×</button>
   </aside>;
   const label = cleanText(el.config?.triggerLabel) || "View offer";
   return <>
-    <button type="button" className="site-button border border-current px-5 py-3" aria-haspopup="dialog" onClick={() => setOpen(true)}>{label}</button>
+    <button type="button" className="site-button border border-current px-5 py-3" aria-haspopup="dialog" onClick={() => setOpen(true)}>{inlineText(el.id, "triggerLabel", label)}</button>
     {open && <SiteDialog kind="form" label={label} dismiss={() => setOpen(false)}>
       <div className="site-form-panel site-promo">
         <button type="button" aria-label="Close" className="block ml-auto w-11 h-11 text-2xl" onClick={() => setOpen(false)}>×</button>

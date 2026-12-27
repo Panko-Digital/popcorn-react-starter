@@ -1,3 +1,4 @@
+import { sharedText } from "./InlineText";
 /**
  * SiteHeader
  *
@@ -52,7 +53,7 @@ export function SiteHeader({ site }: SiteHeaderProps) {
       outlineColor: menu.color,
       border: "1px solid currentColor",
     }} onClick={onClick}>
-      {cta.label}
+      {sharedText('header.cta.label', cta.label)}
     </SiteLink>
   );
 
@@ -91,7 +92,7 @@ export function SiteHeader({ site }: SiteHeaderProps) {
           ) : previewSnapshot && header.hasLogo ? (
             <span className="inline-flex h-8 items-center rounded border border-dashed px-4 text-sm">Logo placeholder</span>
           ) : (
-            <span style={{ fontFamily: "var(--site-heading-font)" }}>{brand}</span>
+            <span style={{ fontFamily: "var(--site-heading-font)" }}>{sharedText('metadata.title', brand)}</span>
           )}
         </Link>
         {previewSnapshot && (

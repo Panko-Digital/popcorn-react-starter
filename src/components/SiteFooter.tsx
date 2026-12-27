@@ -1,3 +1,4 @@
+import { sharedText } from "./InlineText";
 import { previewSnapshot } from "../lib/api";
 import { createContext } from "react";
 /**
@@ -24,41 +25,42 @@ const MAX_LINKS_PER_GROUP = 12;
 const MAX_HOURS_LINES = 14;
 
 interface FooterLinkGroup {
+  index: number;
   title?: string;
-  links: { label: string; link: SafeLink }[];
+  links: { index: number; label: string; link: SafeLink }[];
 }
 
 interface FooterContact {
   address?: string;
   phone?: string;
   email?: string;
-  hours: string[];
+  hours: { index: number; text: string }[];
 }
 
 function linkGroupsFrom(value: unknown): FooterLinkGroup[] {
   if (!Array.isArray(value)) return [];
   const groups: FooterLinkGroup[] = [];
-  for (const group of value) {
+  for (const [index, group] of value.entries()) {
     if (groups.length === MAX_LINK_GROUPS) break;
     if (!isRecord(group) || !Array.isArray(group.links)) continue;
     const links: FooterLinkGroup["links"] = [];
-    for (const item of group.links) {
+    for (const [linkIndex, item] of group.links.entries()) {
       if (links.length === MAX_LINKS_PER_GROUP) break;
       const link = labelledLink(item);
-      if (link) links.push(link);
+      if (link) links.push({ ...link, index: linkIndex });
     }
-    if (links.length > 0) groups.push({ title: cleanText(group.title), links });
+    if (links.length > 0) groups.push({ index, title: cleanText(group.title), links });
   }
   return groups;
 }
 
 function contactFrom(value: unknown): FooterContact | undefined {
   if (!isRecord(value)) return undefined;
-  const hours: string[] = [];
+  const hours: { index: number; text: string }[] = [];
   if (Array.isArray(value.hours)) {
-    for (const line of value.hours) {
+    for (const [index, line] of value.hours.entries()) {
       const text = typeof line === "string" ? cleanText(line) : undefined;
-      if (text) hours.push(text);
+      if (text) hours.push({ index, text });
       if (hours.length === MAX_HOURS_LINES) break;
     }
   }
@@ -88,10 +90,10 @@ export function SiteFooter({ site, signupRef }: SiteFooterProps) {
   const navigation = site.footerNavigation ?? site.navigation;
   const wordmark = footer.wordmark ?? (["editorial", "showcase", "cinematic"].includes(site.blueprint?.layout?.composition || "") ? brand : "");
   const copyright = footer.copyrightText || `© ${new Date().getFullYear()} ${brand}`;
-  const socialLinks = (Array.isArray(footer.socialLinks) ? footer.socialLinks : []).flatMap((entry) => {
+  const socialLinks = (Array.isArray(footer.socialLinks) ? footer.socialLinks : []).flatMap((entry, index) => {
     const platform = isRecord(entry) ? cleanText(entry.platform) : undefined;
     const link = isRecord(entry) ? safeLink(entry.url) : undefined;
-    return platform && link ? [{ platform, href: link.href }] : [];
+    return platform && link ? [{ index, platform, href: link.href }] : [];
   });
   const linkGroups = linkGroupsFrom(footer.linkGroups);
   const contact = contactFrom(footer.contact);
@@ -118,12 +120,12 @@ export function SiteFooter({ site, signupRef }: SiteFooterProps) {
           <div className="grid gap-8" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(12rem, 1fr))" }}>
             {linkGroups.map((group, index) => (
               <div key={index}>
-                {group.title && <h2 className="mb-3 text-sm font-semibold">{group.title}</h2>}
+                {group.title && <h2 className="mb-3 text-sm font-semibold">{sharedText(`footer.linkGroups.${group.index}.title`, group.title)}</h2>}
                 <ul className="flex flex-col gap-2 text-sm">
                   {group.links.map(({ label, link }, linkIndex) => (
                     <li key={linkIndex}>
                       <SiteLink link={link} className="hover:opacity-70 transition-opacity">
-                        {label}
+                        {sharedText(`footer.linkGroups.${group.index}.links.${group.links[linkIndex].index}.label`, label)}
                       </SiteLink>
                     </li>
                   ))}
@@ -132,21 +134,21 @@ export function SiteFooter({ site, signupRef }: SiteFooterProps) {
             ))}
             {contact && (
               <address className="flex flex-col gap-2 text-sm not-italic">
-                {contact.address && <p className="whitespace-pre-line">{contact.address}</p>}
+                {contact.address && <p className="whitespace-pre-line">{sharedText('footer.contact.address', contact.address)}</p>}
                 {contact.phone && (
                   <p>
-                    {phone ? <a href={phone} className="hover:opacity-70 transition-opacity">{contact.phone}</a> : contact.phone}
+                    {phone ? <a href={phone} className="hover:opacity-70 transition-opacity">{sharedText('footer.contact.phone', contact.phone)}</a> : sharedText('footer.contact.phone', contact.phone)}
                   </p>
                 )}
                 {contact.email && (
                   <p>
-                    {email ? <a href={email} className="hover:opacity-70 transition-opacity">{contact.email}</a> : contact.email}
+                    {email ? <a href={email} className="hover:opacity-70 transition-opacity">{sharedText('footer.contact.email', contact.email)}</a> : sharedText('footer.contact.email', contact.email)}
                   </p>
                 )}
                 {contact.hours.length > 0 && (
                   <ul className="flex flex-col gap-1" style={{ color: "var(--site-muted-foreground)" }}>
                     {contact.hours.map((line, index) => (
-                      <li key={index}>{line}</li>
+                      <li key={index}>{sharedText(`footer.contact.hours.${line.index}`, line.text)}</li>
                     ))}
                   </ul>
                 )}
@@ -171,15 +173,15 @@ export function SiteFooter({ site, signupRef }: SiteFooterProps) {
 
         {socialLinks.length > 0 && (
           <ul className="flex flex-wrap gap-4 text-sm">
-            {socialLinks.map(({ platform, href }) => (
-              <li key={`${platform}-${href}`}>
+            {socialLinks.map(({ platform, href, index }) => (
+              <li key={`${sharedText(`footer.socialLinks.${index}.platform`, platform)}-${href}`}>
                 <a
                   href={href}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="hover:opacity-70 transition-opacity"
                 >
-                  {platform}
+                  {sharedText(`footer.socialLinks.${index}.platform`, platform)}
                 </a>
               </li>
             ))}
@@ -190,7 +192,7 @@ export function SiteFooter({ site, signupRef }: SiteFooterProps) {
           className="flex flex-col sm:flex-row justify-between gap-2 text-sm pt-6"
           style={{ borderTop: "1px solid var(--site-border)", color: "var(--site-muted-foreground)" }}
         >
-          <p>{copyright}</p>
+          <p>{sharedText('footer.copyrightText', copyright)}</p>
           <p>
             Powered by{" "}
             <a href="https://popcorncms.com" className="underline">
