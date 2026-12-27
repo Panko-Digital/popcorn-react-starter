@@ -509,9 +509,19 @@ function ElementGallery({ el }: { el: CMSElement }) {
   const imageItems =
     items.length > 0 ? items : listItems.filter((i: any) => i.mediaUrl);
 
+  const name = collection?.name || mc?.name;
+  const title = name || el.content;
+  const heading = title && (
+    <h3 className="text-xl font-semibold mb-6" style={{ color: "var(--site-text)" }}
+      data-edit-collection={previewSnapshot && name ? collectionId : undefined}>
+      {title}
+    </h3>
+  );
+
   if (imageItems.length === 0) {
     return previewSnapshot ? (
       <div className="p-6 border border-gray-200 rounded-lg text-center text-gray-500">
+        {name && !["carousel", "slideshow"].includes(el.config?.display) && heading}
         <p className="text-sm">
           {el.config?.display === "carousel" ? "Carousel" : el.config?.display === "slideshow" ? "Slideshow" : "Gallery"} placeholder — choose a collection to add images.
         </p>
@@ -542,11 +552,7 @@ function ElementGallery({ el }: { el: CMSElement }) {
 
   return (
     <div className="w-full">
-      {el.content && (
-        <h3 className="text-xl font-semibold mb-6" style={{ color: "var(--site-text)" }}>
-          {el.content}
-        </h3>
-      )}
+      {heading}
       <ImageGallery images={galleryImages} {...settings} />
     </div>
   );
