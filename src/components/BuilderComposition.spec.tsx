@@ -12,6 +12,7 @@ import type { CMSBlock, SiteBlueprint, SiteMetadata } from "../lib/api";
 vi.mock("../lib/api", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../lib/api")>()),
   previewSnapshot: {
+    fieldVersions: { "item:art:caption": 7, "element:feature:description": 3 },
     site: { homeSlug: "home", navigation: [], sectionSlugs: [] },
     pages: [
       { slug: "booking", title: "Appointments", blocks: [] },
@@ -524,4 +525,16 @@ describe("builder component composition", () => {
       }
     },
   );
+});
+
+it("binds artwork captions and card descriptions to their source versions", () => {
+  const html = renderToStaticMarkup(
+    <QueryClientProvider client={new QueryClient()}>
+      <BlockElement el={{ id: "gallery", type: "gallery", content: "", config: {}, order: 0,
+        list: { id: "works", items: [{ id: "art", title: "Lake", caption: "At dusk", content: null, mediaUrl: "/lake.jpg", position: 1 }] } }} />
+      <BlockElement el={{ id: "feature", type: "card", content: "Oil", config: { description: "On canvas" }, order: 1 }} />
+    </QueryClientProvider>,
+  );
+  expect(html).toContain('data-edit-field="item:art:caption" data-field-version="7">At dusk');
+  expect(html).toContain('data-edit-field="element:feature:description" data-field-version="3">On canvas');
 });

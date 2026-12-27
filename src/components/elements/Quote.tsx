@@ -1,3 +1,4 @@
+import { inlineText } from "../InlineText";
 import { Star } from "lucide-react";
 import type { CMSElement } from "../../lib/api";
 import { cleanText, safeSrc } from "../../lib/untrusted";
@@ -38,7 +39,7 @@ export function ElementQuote({ el }: { el: CMSElement }) {
         </div>
       )}
       <blockquote className="flex-1">
-        <p className="whitespace-pre-line leading-relaxed">{quote}</p>
+        <p className="whitespace-pre-line leading-relaxed">{inlineText(el.id, "content", quote)}</p>
       </blockquote>
       {(author || role || avatar) && (
         <figcaption className="flex items-center gap-3">
@@ -48,12 +49,12 @@ export function ElementQuote({ el }: { el: CMSElement }) {
           <div className="min-w-0">
             {author && (
               <div className="font-semibold" style={{ fontFamily: "var(--site-heading-font)" }}>
-                {author}
+                {inlineText(el.id, "author", author)}
               </div>
             )}
             {role && (
               <div className="text-sm" style={{ color: "var(--site-muted-foreground)" }}>
-                {role}
+                {inlineText(el.id, "role", role)}
               </div>
             )}
           </div>

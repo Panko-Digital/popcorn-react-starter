@@ -29,6 +29,21 @@ export interface EnhancedCollectionField {
   required?: boolean;
 }
 
+// Keep preview identifiers separate from searchable, user-defined record fields.
+export const recordSource = Symbol("recordSource");
+
+function recordText(
+  record: Record<string, any> & { [recordSource]?: { type: string; id: string } },
+  field: EnhancedCollectionField | undefined,
+  fallback: React.ReactNode,
+) {
+  const source = record[recordSource];
+  if (!source || !field || !["text", "textarea", "longtext"].includes(field.type)) return fallback;
+  const value = record[field.id];
+  if (!value || typeof value !== "string") return fallback;
+  return <span data-edit-record={source.id} data-record-type={source.type} data-record-field={field.id}>{value}</span>;
+}
+
 export interface DisplaySettings {
   displayType: "data-table" | "list" | "accordion" | "grid";
   showSearch?: boolean;
@@ -236,7 +251,7 @@ function DataTableView({
             <tr key={record.id || i} className="hover:bg-gray-50">
               {fields.map((field) => (
                 <td key={field.id} className="px-4 py-3">
-                  <CellValue value={record[field.id]} type={field.type} />
+                  {recordText(record, field, <CellValue value={record[field.id]} type={field.type} />)}
                 </td>
               ))}
             </tr>
@@ -269,7 +284,7 @@ function ListView({
         >
           {titleField && (
             <h4 className="font-medium text-gray-900">
-              {String(record[titleField.id] || "")}
+              {recordText(record, titleField, String(record[titleField.id] || ""))}
             </h4>
           )}
           <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-gray-600">
@@ -279,7 +294,7 @@ function ListView({
               return (
                 <span key={field.id}>
                   <span className="text-gray-400">{field.name}:</span>{" "}
-                  <CellValue value={val} type={field.type} />
+                  {recordText(record, field, <CellValue value={val} type={field.type} />)}
                 </span>
               );
             })}
@@ -314,7 +329,7 @@ function AccordionView({
               className="w-full flex items-center justify-between px-4 py-3 text-left hover:bg-gray-50 transition-colors"
             >
               <span className="font-medium text-gray-900">
-                {String(record[titleField?.id || ""] || `Record ${i + 1}`)}
+                {recordText(record, titleField, String(record[titleField?.id || ""] || `Record ${i + 1}`))}
               </span>
               <ChevronDown
                 className={`w-4 h-4 text-gray-400 transition-transform ${isOpen ? "rotate-180" : ""}`}
@@ -330,7 +345,7 @@ function AccordionView({
                       <div key={field.id}>
                         <dt className="text-gray-500">{field.name}</dt>
                         <dd className="text-gray-900 font-medium">
-                          <CellValue value={val} type={field.type} />
+                          {recordText(record, field, <CellValue value={val} type={field.type} />)}
                         </dd>
                       </div>
                     );
@@ -380,7 +395,7 @@ function GridView({
           <div className="p-4">
             {titleField && (
               <h4 className="font-semibold text-gray-900 mb-2">
-                {String(record[titleField.id] || "")}
+                {recordText(record, titleField, String(record[titleField.id] || ""))}
               </h4>
             )}
             <div className="space-y-1 text-sm text-gray-600">
@@ -390,7 +405,7 @@ function GridView({
                 return (
                   <p key={field.id}>
                     <span className="text-gray-400">{field.name}:</span>{" "}
-                    <CellValue value={val} type={field.type} />
+                    {recordText(record, field, <CellValue value={val} type={field.type} />)}
                   </p>
                 );
               })}

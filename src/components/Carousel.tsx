@@ -1,3 +1,4 @@
+import { itemText } from "./InlineText";
 import { Purchase, type Offer } from "./Purchase";
 import useEmblaCarousel from "embla-carousel-react";
 import { useCallback, useEffect, useState, type CSSProperties } from "react";
@@ -5,6 +6,7 @@ import { galleryImageStyle, galleryGapSize, type GallerySettings } from "./Image
 
 export interface CarouselItem {
   id: string;
+  titleField?: string;
   offer?: Offer;
   title: string;
   description?: string;
@@ -110,12 +112,12 @@ export function Carousel({
                 {(item.title || item.description || item.caption || item.link || item.offer) && <div className="flex flex-col flex-1" style={{ padding: "var(--site-card-padding)" }}>
                   {item.title && (
                   <h3 className="font-semibold text-lg mb-2 leading-snug">
-                    {item.title}
+                    {item.titleField ? itemText(item.id, item.titleField, item.title) : item.title}
                   </h3>
                   )}
                   {item.description && (
                     <p className="text-sm flex-1" style={{ color: "var(--site-muted-foreground)" }}>
-                      {item.description}
+                      {item.titleField ? itemText(item.id, "content", item.description) : item.description}
                     </p>
                   )}
                   {item.caption && (

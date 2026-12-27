@@ -1,3 +1,4 @@
+import { itemText } from "./InlineText";
 import { Purchase, type Offer } from "./Purchase";
 import { useCallback, useEffect, useState } from "react";
 import { SiteDialog } from "./SiteDialog";
@@ -7,6 +8,7 @@ export interface GalleryImage {
   src: string;
   alt?: string;
   offer?: Offer;
+  captionField?: string;
   caption?: string;
   /** If true, this item spans 2 columns (good for first/feature image) */
   wide?: boolean;
@@ -164,7 +166,7 @@ export function ImageGallery({
             <div className={`absolute inset-0 ${showCaptions && img.caption ? "bg-gradient-to-t from-black/70 via-transparent to-transparent" : "bg-black/0 group-hover:bg-black/35"} transition-colors duration-300 flex items-end p-4`}>
               {img.caption && (
                 <span className={`text-white text-sm font-medium ${showCaptions ? "" : "opacity-0 translate-y-1.5 group-hover:opacity-100 group-hover:translate-y-0"} transition-all duration-200`}>
-                  {img.caption}
+                  {img.captionField ? itemText(img.id, img.captionField, img.caption) : img.caption}
                 </span>
               )}
             </div>
@@ -217,7 +219,7 @@ export function ImageGallery({
             {/* Caption */}
             {current.caption && (
               <p className={`mt-3 text-white/85 text-sm max-w-[60ch] text-center ${captionBackground}`}>
-                {current.caption}
+                {current.captionField ? itemText(current.id, current.captionField, current.caption) : current.caption}
               </p>
             )}
 
