@@ -293,6 +293,7 @@ export const fetchFullPage = async (slug: string): Promise<CMSPage> => {
 };
 
 export interface MediaCollection {
+    galleryBackgroundColour?: string | null;
     name?: string;
     items: Array<{ id: string; publicUrl: string; altText?: string | null; originalFilename: string; contentType: string }>;
 }
