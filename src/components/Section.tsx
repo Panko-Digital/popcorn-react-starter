@@ -13,6 +13,8 @@ import { backgroundStyles, imageOverlay, isBackgroundStyle } from "../lib/backgr
 import { previewSnapshot, type CMSBlock, type CMSElement, type SiteBlueprint } from "../lib/api";
 import { BlockElement } from "./ContentBlock";
 import { LogoStrip } from "./elements/LogoStrip";
+import { ACCENT_CLASS, accentFor, accentVariables } from "../lib/accent";
+import { fittedSize, HeroOpening, isOpeningVariant } from "./HeroOpening";
 
 export type SectionLayout =
   | "hero"
@@ -142,6 +144,25 @@ function partition(elements: CMSElement[]) {
   };
 }
 
+/**
+ * Split repeated heading-and-text pairs, such as services or questions, from the
+ * section's own title and closing actions. Null when the content has another shape.
+ */
+function topicsIn(elements: CMSElement[]) {
+  let end = elements.length;
+  while (end > 0 && ["button", "link"].includes(elements[end - 1].type)) end--;
+  const words = elements.slice(0, end);
+  const titled = words[0]?.type === "heading" && words[1]?.type === "heading";
+  const topics: CMSElement[][] = [];
+  for (const el of words.slice(titled ? 1 : 0)) {
+    if (el.type === "heading") topics.push([el]);
+    else if (el.type === "text" && topics.length > 0) topics[topics.length - 1].push(el);
+    else return null;
+  }
+  if (topics.length < 2 || topics.some((topic) => topic.length < 2)) return null;
+  return { title: titled ? words[0] : undefined, topics, actions: elements.slice(end) };
+}
+
 interface SectionProps {
   block: CMSBlock;
   index: number;
@@ -167,7 +188,11 @@ export function Section({ block, index, blueprint, isPageLead = false, pageSlug 
   } : {};
   const parts = partition(elements);
   const anchorId = block.ref === pageSlug ? undefined : block.ref || undefined;
-  const centered = layout === "hero" || layout === "cta"
+  const isHero = layout === "hero" || layout === "hero-split";
+  const opening = isHero && isOpeningVariant(sectionBlueprint?.heroVariant) ? sectionBlueprint.heroVariant : undefined;
+  const centered = opening
+    ? opening === "statement" && sectionBlueprint?.contentAlignment === "center"
+    : layout === "hero" || layout === "cta"
     ? sectionBlueprint?.contentAlignment !== "left"
     : sectionBlueprint?.textAlignment === "center" ||
       (layout === "hero-split" && ["centered", "stacked"].includes(sectionBlueprint?.heroVariant));
@@ -178,9 +203,12 @@ export function Section({ block, index, blueprint, isPageLead = false, pageSlug 
   const fullBleedImage = layout === "hero-split" && sectionBlueprint?.heroVariant === "full-bleed"
     ? sectionBlueprint?.backgroundImage || parts.media.find(el => el.type === "image" && el.mediaUrl)?.mediaUrl
     : undefined;
+  // An accent recolours copy and buttons only, and an authored background always wins.
+  const accent = !hasBackground && !sectionBlueprint?.backgroundColour && elements.every(el => TEXT_TYPES.includes(el.type))
+    ? accentFor(sectionBlueprint?.sectionAccent, blueprint?.colours) : undefined;
   const art = design["data-art"];
   const texture = blueprint?.theme?.texture;
-  const surface = art && !hasBackground && !sectionBlueprint?.backgroundColour && !fullBleedImage
+  const surface = art && !accent && !hasBackground && !sectionBlueprint?.backgroundColour && !fullBleedImage
     ? { "data-surface": tinted ? "shade" : "base", "data-texture": typeof texture === "string" ? texture : undefined }
     : {};
   const ornament = art && art !== "minimal" && parts.headings.length > 0
@@ -201,6 +229,7 @@ export function Section({ block, index, blueprint, isPageLead = false, pageSlug 
     backgroundPosition: sectionBlueprint?.backgroundImage ? "center" : undefined,
     textAlign: sectionBlueprint?.textAlignment,
     paddingBlock: sectionBlueprint?.padding || blueprint?.layout?.sectionPadding ? undefined : "var(--site-section-space)",
+    ...(accent ? accentVariables(accent) : {}),
     ...(protectText ? { color: foreground, "--site-image-foreground": foreground } : {}),
   } as React.CSSProperties;
   const backgroundControl = previewSnapshot && (sectionBlueprint?.backgroundImagePlaceholder || hasBackground || fullBleedImage) ? (
@@ -250,7 +279,7 @@ export function Section({ block, index, blueprint, isPageLead = false, pageSlug 
       id={anchorId}
       aria-label={block.name || block.ref || undefined}
       data-image-protected={protectText || undefined}
-      className={`${sectionBlueprint?.padding || blueprint?.layout?.sectionPadding || "py-14 md:py-20"} px-4 ${gradient ? "overflow-hidden" : ""} ${elements.length === 0 ? "min-h-64" : ""} ${centered ? "site-align-center" : ""}`}
+      className={`${sectionBlueprint?.padding || blueprint?.layout?.sectionPadding || "py-14 md:py-20"} px-4 ${gradient ? "overflow-hidden" : ""} ${elements.length === 0 ? "min-h-64" : ""} ${centered ? "site-align-center" : ""} ${accent ? ACCENT_CLASS : ""}`}
       style={sectionStyle}
     >
       <div className="mx-auto w-full" style={{ maxWidth: blueprint?.layout?.containerStyle === "narrow" ? "var(--site-reading-width)" : "var(--site-max-width)" }}>
@@ -266,6 +295,10 @@ export function Section({ block, index, blueprint, isPageLead = false, pageSlug 
   const renderElement = (el: CMSElement) => (
     <BlockElement key={el.id} el={el} asPageTitle={isPageLead && el === parts.headings[0]} />
   );
+
+  // Cards that only hold words can be set as a ruled list instead of boxes.
+  const plainCard = (el: CMSElement) => ["card", "step"].includes(el.type) && !el.mediaUrl && !el.config?.backgroundColour;
+  const cardRows = sectionBlueprint?.cardLayout === "rows";
 
   // Only adjacent elements can share a row without changing the editor order.
   function flow(items: CMSElement[], justify = centered) {
@@ -292,6 +325,10 @@ export function Section({ block, index, blueprint, isPageLead = false, pageSlug 
       while (i < items.length && group(items[i]) === kind) row.push(items[i++]);
       if (kind === "logos") {
         rows.push(<LogoStrip key={first.id} logos={row} />);
+        continue;
+      }
+      if (kind === "cards" && cardRows && row.every(plainCard)) {
+        rows.push(<div key={first.id} data-card-rows="">{row.map(renderElement)}</div>);
         continue;
       }
       const columns = layout === "cards-grid" ? columnsFor(block, blueprint)
@@ -322,6 +359,63 @@ export function Section({ block, index, blueprint, isPageLead = false, pageSlug 
         <div className="w-full flex flex-col gap-4">
           {visuals.map(renderElement)}
         </div>
+      </div>,
+    );
+  }
+
+  if (opening) {
+    return inner(
+      <HeroOpening variant={opening} copy={copy} media={parts.media} extras={extras} centered={centered}
+        panelAccent={accentFor("primary", blueprint?.colours)} flow={flow} />,
+    );
+  }
+
+  const topics = layout === "single-column" && (sectionBlueprint?.textLayout || cardRows) ? topicsIn(elements) : null;
+  if (topics) {
+    const aside = sectionBlueprint?.textLayout === "aside" && topics.title;
+    // Long lists, such as questions, are easier to scan down the page than across it.
+    const asRows = cardRows || aside || topics.topics.length > 4;
+    const topicList = (
+      <div data-topics={asRows ? "rows" : "grid"} className={asRows ? "" : GRID_CLASS[Math.min(Math.max(topics.topics.length, 2), 4)]}
+        style={asRows ? undefined : { gap: "calc(var(--site-gap) * 1.5)" }}>
+        {topics.topics.map(([heading, ...body]) => (
+          <div key={heading.id} data-topic="">
+            <div style={{
+              containerType: "inline-size",
+              "--site-headline-size": fittedSize(heading.content || "", "max(1.25rem, calc(var(--site-heading-size) * 0.36))"),
+            } as React.CSSProperties}>{renderElement(heading)}</div>
+            <div className="flex flex-col gap-3">{body.map(renderElement)}</div>
+          </div>
+        ))}
+      </div>
+    );
+    const actions = topics.actions.length > 0 && flow(topics.actions, centered && !asRows);
+    return inner(aside ? (
+      <div data-aside="" className="grid grid-cols-1 gap-8 text-left md:grid-cols-[minmax(0,4fr)_minmax(0,8fr)] md:gap-16">
+        <div style={{
+          containerType: "inline-size",
+          "--site-headline-size": fittedSize(aside.content || "", "calc(var(--site-heading-size) * 0.7)"),
+        } as React.CSSProperties}>{renderElement(aside)}</div>
+        <div className="flex min-w-0 flex-col gap-8">{topicList}{actions}</div>
+      </div>
+    ) : (
+      <div className={`flex flex-col gap-8 md:gap-10 ${asRows ? "text-left" : ""}`}>
+        {topics.title && renderElement(topics.title)}{topicList}{actions}
+      </div>
+    ));
+  }
+
+  // Heading in a narrow column beside its content. Wide content keeps the full width.
+  if (sectionBlueprint?.textLayout === "aside" && elements.length > 1 && elements[0].type === "heading" &&
+      elements.slice(1).every(el => layout === "cards-grid" ? el.type !== "heading" && (TEXT_TYPES.includes(el.type) || (cardRows && plainCard(el)))
+        : layout === "single-column" && ["text", "button", "link", "icon-text"].includes(el.type))) {
+    return inner(
+      <div data-aside="" className="grid grid-cols-1 gap-6 md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] md:gap-16">
+        <div className="text-left" style={{
+          containerType: "inline-size",
+          "--site-headline-size": fittedSize(elements[0].content || "", "calc(var(--site-heading-size) * 0.7)"),
+        } as React.CSSProperties}>{renderElement(elements[0])}</div>
+        <div className="flex min-w-0 flex-col gap-6 text-left">{flow(elements.slice(1), false)}</div>
       </div>,
     );
   }
