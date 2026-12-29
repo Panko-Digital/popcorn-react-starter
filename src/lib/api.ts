@@ -321,6 +321,7 @@ export interface PublicForm {
         invalidMessage?: string;
     }>;
     settings: {
+        labelAlignment?: "left" | "center" | "right";
         submitButtonText?: string;
         successMessage?: string;
         errorMessage?: string;

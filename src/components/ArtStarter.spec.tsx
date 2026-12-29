@@ -125,7 +125,7 @@ describe("art starter public content", () => {
         { id: "email", label: "Email", type: "email", required: true },
         { id: "message", label: "Message", type: "textarea", required: true },
       ],
-      settings: { submitButtonText: "Send enquiry" },
+      settings: { labelAlignment: "left", submitButtonText: "Send enquiry" },
       honeypotFieldName: "website",
     });
     const html = renderToStaticMarkup(
@@ -136,6 +136,8 @@ describe("art starter public content", () => {
     expect(html).toContain('name="email"');
     expect(html).toContain('name="message"');
     expect(html).toContain("Send enquiry");
+    expect(html).toContain('text-align:left">Email</span>');
+    expect(html).toContain('text-align:left">Message</span>');
   });
 
   it("renders imported form groups, help text and validation constraints", () => {

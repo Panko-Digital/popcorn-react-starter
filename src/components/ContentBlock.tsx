@@ -621,7 +621,9 @@ function formText(id: string, key: string, text: string, fieldId?: string) {
   ) : text;
 }
 
-function FormFieldControl({ field, formId }: { field: PublicFormField; formId: string }) {
+function FormFieldControl({ field, formId, alignment }: { alignment?: "left" | "center" | "right"; field: PublicFormField; formId: string }) {
+  const text = formText(formId, "label", field.label, field.id);
+  const label = alignment ? <span style={{ display: "block", textAlign: alignment }}>{text}</span> : text;
   const controlProps = {
     name: field.id,
     required: field.required,
@@ -641,7 +643,7 @@ function FormFieldControl({ field, formId }: { field: PublicFormField; formId: s
   if ((field.type === "radio" || field.type === "checkbox") && options.length > 0) {
     return (
       <fieldset className="block text-sm" data-field={field.id} data-group-type={field.type} data-required={field.required || undefined}>
-        <legend className="font-medium">{formText(formId, "label", field.label, field.id)}</legend>
+        <legend className={alignment ? "w-full font-medium" : "font-medium"}>{label}</legend>
         <div className="mt-1 space-y-1">
           {options.map((option) => (
             <label key={option} className="flex items-center gap-2 font-normal">
@@ -666,7 +668,7 @@ function FormFieldControl({ field, formId }: { field: PublicFormField; formId: s
       <label className="flex items-start gap-2 text-sm">
         <input {...controlProps} type="checkbox" value="yes" className="mt-1" defaultChecked={Boolean(field.defaultValue)} />
         <span>
-          {formText(formId, "label", field.label, field.id)}
+          {label}
           {help}
         </span>
       </label>
@@ -675,7 +677,7 @@ function FormFieldControl({ field, formId }: { field: PublicFormField; formId: s
 
   return (
     <label className="block text-sm font-medium">
-      {formText(formId, "label", field.label, field.id)}
+      {label}
       {field.type === "textarea" ? (
         <textarea {...controlProps} {...constraintProps(field)} placeholder={field.placeholder} defaultValue={field.defaultValue} className="mt-1 block w-full rounded border p-2" />
       ) : field.type === "select" ? (
@@ -754,7 +756,7 @@ function ElementForm({ id, elementId, config }: { id: string; elementId: string;
 
   const formElement = (
     <form onSubmit={onSubmit} className="w-full space-y-4">
-      {form.fields.map((field) => <FormFieldControl formId={id} key={field.id} field={field} />)}
+      {form.fields.map((field) => <FormFieldControl alignment={settings.labelAlignment} formId={id} key={field.id} field={field} />)}
       <div hidden><label>Leave this field empty<input name={form.honeypotFieldName} tabIndex={-1} autoComplete="off" /></label></div>
       {previewSnapshot && <p className="text-sm" role="note">Preview only. Publish your site to test submissions.</p>}
       <button type={previewSnapshot ? "button" : "submit"} disabled={status === "sending"} style={button} className="site-button px-5 py-2 disabled:cursor-not-allowed">
