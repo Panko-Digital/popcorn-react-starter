@@ -284,6 +284,49 @@ header[data-header-style] :is(a, button):focus-visible {
   }
 }
 
+/* A solid block of brand colour is its own ornament: no rules or frames on top. */
+.site-accent { border-block: 0 !important; }
+[data-art].site-accent > div { border: 0; }
+.site-accent .site-ornament { display: none; }
+.site-accent :focus-visible { outline-color: currentColor; }
+
+[data-topic] { display: flex; flex-direction: column; gap: .75rem; min-width: 0; }
+[data-topics="rows"] > * { border-top: 1px solid var(--topic-rule); padding-block: clamp(1.25rem, 2.5vw, 2rem); }
+[data-topics="rows"] > :last-child { border-bottom: 1px solid var(--topic-rule); }
+[data-topics="rows"], [data-card-rows] { --topic-rule: color-mix(in srgb, currentColor 22%, transparent); }
+@media (min-width: 768px) {
+  [data-topics="rows"] > * {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    gap: 2.5rem;
+    align-items: baseline;
+  }
+}
+
+[data-card-rows] > * {
+  border-top: 1px solid var(--topic-rule);
+  padding-block: clamp(1.25rem, 2.5vw, 2rem);
+}
+[data-card-rows] > :last-child { border-bottom: 1px solid var(--topic-rule); }
+[data-card-rows] .site-card {
+  border-inline: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: none !important;
+}
+[data-card-rows] .site-card { padding-inline: 0; }
+[data-card-rows] > :not(.site-card) .site-card { border: 0; padding: 0; }
+[data-card-rows] h3 { font-size: 1.25em; margin: 0; }
+[data-card-rows] .site-card p { font-size: 1em; max-width: var(--site-reading-width); }
+@media (min-width: 768px) {
+  [data-card-rows] .site-card:has(h3 + p) {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    gap: 2rem;
+    align-items: baseline;
+  }
+}
+
 /* Progressive motion. Untimed content is always visible and usable. */
 @keyframes ornament-arrive {
   from { opacity: 0; translate: 0 .5rem; }

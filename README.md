@@ -72,6 +72,22 @@ with text and media place them side by side. Header styles include horizontal,
 centered, hamburger, floating and minimal, with `hasLogo` and `logoUrl` controlling
 the brand image. Placeholders and picker controls are not rendered on live sites.
 
+Hero sections (`hero` and `hero-split`) also accept three headline-led values of
+`heroVariant`: `statement` (headline across the page, copy and actions beneath),
+`poster` (headline across the page, then a large image with the copy beside it) and
+`panel` (copy on a solid primary-coloured panel overlapping the image). `poster` and
+`panel` fall back to `statement` when there is no image.
+
+Three optional settings vary the sections below the hero. Each is ignored where it
+does not fit the content, and leaving it out keeps the standard layout:
+
+- `textLayout: "aside"` sets the heading in a column beside its text.
+  Setting `textLayout` at all also groups repeated heading and text pairs, such as
+  services or questions, into columns, or into rows when there are more than four.
+- `cardLayout: "rows"` sets word-only cards, steps and those pairs as a ruled list.
+- `sectionAccent: "primary"` or `"text"` fills a section holding only copy and
+  buttons with that colour. An authored `backgroundColour` or image wins.
+
 Background style cycles through `dark`, `light`, `gradient`, and `none`.
 Saved styles update in place without reloading or moving the preview's scroll
 position. Dark and light tint the whole image; gradient keeps a dark backdrop

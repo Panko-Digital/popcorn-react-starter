@@ -128,7 +128,7 @@ function ElementHeading({
   return (
     <Tag
       className={`${size} font-semibold tracking-tight`}
-      style={{ fontFamily: "var(--site-heading-font)", fontSize: isTop ? "var(--site-heading-size)" : "calc(var(--site-heading-size) * 0.7)", lineHeight: "var(--site-heading-leading)", textWrap: "balance" }}
+      style={{ fontFamily: "var(--site-heading-font)", fontSize: isTop ? "var(--site-headline-size, var(--site-heading-size))" : "var(--site-headline-size, calc(var(--site-heading-size) * 0.7))", lineHeight: "var(--site-heading-leading)", textWrap: "balance" }}
     >
       {el.content}
     </Tag>
@@ -153,7 +153,7 @@ function ElementButton({ el }: { el: CMSElement }) {
     : "inline-flex items-center justify-center px-6 py-3 rounded-md font-medium border transition-colors";
 
   const style = isPrimary
-    ? { backgroundColor: "var(--site-primary)", color: el.config?.textColour || "#fff", borderRadius: "var(--site-button-radius)" }
+    ? { backgroundColor: "var(--site-button-background, var(--site-primary))", color: `var(--site-button-text, ${el.config?.textColour || "#fff"})`, borderRadius: "var(--site-button-radius)" }
     : { borderColor: "var(--site-image-foreground, var(--site-border))", color: "var(--site-image-foreground, var(--site-text))", borderRadius: "var(--site-button-radius)" };
 
   // A button with a link is a link; without one it is inert, so render a

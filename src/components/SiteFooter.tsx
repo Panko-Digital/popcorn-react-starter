@@ -12,6 +12,7 @@ import { Link } from "react-router-dom";
 import type { SiteMetadata } from "../lib/api";
 import { cleanText, isRecord, labelledLink, safeLink, type SafeLink } from "../lib/untrusted";
 import { SiteLink } from "./SiteLink";
+import { menuColours } from "../lib/menuContrast";
 
 export const FooterSlot = createContext<HTMLDivElement | null>(null);
 
@@ -100,6 +101,16 @@ export function SiteFooter({ site, signupRef }: SiteFooterProps) {
   const phone = contact?.phone ? phoneHref(contact.phone) : undefined;
   const email = contact?.email ? emailHref(contact.email) : undefined;
 
+  // The site's quiet text colour is chosen for the page, so check it against this background.
+  const colours = site.blueprint?.colours;
+  const surface = footer.backgroundColour || colours?.muted;
+  const quiet = colours?.mutedForeground;
+  const quietIsReadable = !surface || !quiet || menuColours(surface, quiet).color === quiet.trim();
+  const readable = quietIsReadable ? {} : {
+    "--site-muted-foreground": menuColours(surface, footer.textColour || colours?.text).color,
+    "--site-border": "color-mix(in srgb, currentColor 30%, transparent)",
+  };
+
   return (
     <footer data-footer={site.blueprint?.layout?.composition}
       className="mt-auto px-4 py-12"
@@ -107,7 +118,8 @@ export function SiteFooter({ site, signupRef }: SiteFooterProps) {
         backgroundColor: footer.backgroundColour || "var(--site-muted)",
         color: footer.textColour || "var(--site-text)",
         borderTop: "1px solid var(--site-border)",
-      }}
+        ...readable,
+      } as React.CSSProperties}
     >
       <div
         className="mx-auto w-full flex flex-col gap-8"
