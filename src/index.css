@@ -99,6 +99,22 @@ h6 {
   font-weight: 600;
 }
 
+.site-header-logo {
+  display: block;
+  width: auto;
+  height: 3.5rem;
+  max-width: min(100%, 56vw);
+  object-fit: contain;
+}
+@media (min-width: 48rem) {
+  .site-header-logo { height: 4.5rem; max-width: min(100%, 28vw, 18rem); }
+  [data-header-style="centered"] .site-header-logo { height: 6rem; max-width: min(70vw, 26rem); }
+  [data-header-style="minimal"] .site-header-logo { height: 5rem; }
+}
+@media (min-width: 64rem) {
+  [data-header-style="sidebar"] .site-header-logo { height: 7rem; max-width: 100%; }
+}
+
 header[data-header-style] :is(a, button):focus-visible {
   outline-color: currentColor;
 }
@@ -636,8 +652,8 @@ dialog[data-dialog] :focus-visible { outline-color: currentColor; }
   display: block; content: "“"; font-size: 4rem; line-height: .8; color: var(--site-primary);
 }
 .site-wordmark {
-  font: 600 clamp(3rem, 9vw, 9rem)/1 var(--site-heading-font);
-  letter-spacing: -.05em; overflow-wrap: anywhere; border-bottom: 1px solid;
+  font: 600 1.5rem/1.2 var(--site-heading-font);
+  letter-spacing: -.02em; overflow-wrap: anywhere; border-bottom: 1px solid;
   padding-bottom: .35em;
 }
 [data-footer="showcase"] .site-wordmark { text-align: center; }

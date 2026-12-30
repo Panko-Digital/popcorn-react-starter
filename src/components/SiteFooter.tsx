@@ -126,7 +126,9 @@ export function SiteFooter({ site, signupRef }: SiteFooterProps) {
         style={{ maxWidth: "var(--site-max-width)" }}
       >
         {wordmark &&
-          <div className="site-wordmark" aria-hidden="true">{wordmark}</div>}
+          <div className="site-wordmark"
+            style={{ fontSize: `${[16, 24, 32, 48].includes(footer.wordmarkSize ?? 0) ? footer.wordmarkSize! / 16 : 1.5}rem` }}
+            aria-hidden="true">{wordmark}</div>}
         {signupRef && <div ref={signupRef} className="empty:hidden" />}
         {(linkGroups.length > 0 || contact) && (
           <div className="grid gap-8" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(12rem, 1fr))" }}>

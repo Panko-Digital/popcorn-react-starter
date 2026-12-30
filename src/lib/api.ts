@@ -181,6 +181,7 @@ export interface SiteBlueprint {
     };
     footer: {
         wordmark?: string;
+        wordmarkSize?: number;
         columns?: number;
         hasNewsletter?: boolean;
         hasSocialLinks?: boolean;

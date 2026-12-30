@@ -62,7 +62,7 @@ function SiteRoutes({ site }: { site: SiteMetadata }) {
         />
       )}
       <section id={slug}>
-        <CmsPage slug={slug} siteName={site.name} blueprint={site.blueprint} />
+        <CmsPage isHome={slug === site.homeSlug} slug={slug} siteName={site.name} blueprint={site.blueprint} />
       </section>
       {slug === site.homeSlug && site.sectionSlugs?.map(sectionSlug => (
         <section id={sectionSlug} key={sectionSlug}>
