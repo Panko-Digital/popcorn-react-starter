@@ -29,7 +29,7 @@ export function SeoHead({
     if (!title) return;
 
     // Update document title
-    const fullTitle = siteName ? `${title} — ${siteName}` : title;
+    const fullTitle = siteName && title !== siteName ? `${title} — ${siteName}` : title;
     document.title = fullTitle;
 
     // Helper to upsert a meta tag

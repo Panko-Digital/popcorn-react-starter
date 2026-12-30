@@ -17,12 +17,13 @@ import { ErrorBoundary } from "../components/ErrorBoundary";
 interface CmsPageProps {
   slug: string;
   siteName?: string;
+  isHome?: boolean;
   blueprint?: SiteBlueprint;
   /** Section-pages share their parent page's title and heading hierarchy. */
   embedded?: boolean;
 }
 
-export function CmsPage({ slug, siteName, blueprint, embedded = false }: CmsPageProps) {
+export function CmsPage({ slug, siteName, isHome, blueprint, embedded = false }: CmsPageProps) {
   const { hash } = useLocation();
   const {
     data: page,
@@ -78,7 +79,7 @@ export function CmsPage({ slug, siteName, blueprint, embedded = false }: CmsPage
   return (
     <>
       {!embedded && <SeoHead
-        title={page.title}
+        title={isHome && siteName ? siteName : page.title}
         description={page.description || undefined}
         siteName={siteName}
         pageSlug={page.slug}

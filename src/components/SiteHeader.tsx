@@ -7,7 +7,7 @@ import { sharedText } from "./InlineText";
  */
 import { useState } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { Menu, X } from "lucide-react";
+import { Menu, Pencil, X } from "lucide-react";
 import { previewSnapshot, type SiteMetadata } from "../lib/api";
 import { labelledLink } from "../lib/untrusted";
 import { menuColours } from "../lib/menuContrast";
@@ -41,6 +41,12 @@ export function SiteHeader({ site }: SiteHeaderProps) {
   const sidebar = style === "sidebar";
   const compact = style === "hamburger" || style === "minimal";
   const centered = style === "centered";
+
+  const logo = header.hasLogo && header.logoUrl;
+  const chooseLogo = () => window.parent.postMessage({
+    type: "popcorn-preview-action", action: "select-image", elementId: "logo",
+  }, "*");
+  const logoImage = logo && <img src={logo} alt={brand} className="site-header-logo" />;
 
   const isActive = (path: string, slug: string) =>
     `${location.pathname}${location.hash}` === path ||
@@ -85,25 +91,28 @@ export function SiteHeader({ site }: SiteHeaderProps) {
         className={`mx-auto w-full px-4 py-4 flex items-center gap-6 ${sidebar ? "lg:flex-col lg:items-start lg:gap-10 lg:px-7 lg:py-10" : ""} ${centered ? "flex-col justify-center" : "justify-between"}`}
         style={{ maxWidth: "var(--site-max-width)" }}
       >
-        <div className={sidebar ? "flex min-w-0 flex-wrap items-center gap-2 lg:flex-col lg:items-start" : "flex items-center gap-2"}>
-        <Link to="/" className="flex max-w-full items-center gap-2 font-semibold text-lg break-words" onClick={() => setOpen(false)}>
-          {header.hasLogo && header.logoUrl ? (
-            <img src={header.logoUrl} alt={brand} className={sidebar ? "max-h-12 max-w-full object-contain lg:max-h-28" : "h-8 w-auto"} />
-          ) : previewSnapshot && header.hasLogo ? (
-            <span className="inline-flex h-8 items-center rounded border border-dashed px-4 text-sm">Logo placeholder</span>
+        <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
+          {previewSnapshot && logo ? (
+            <button type="button" aria-label="Change logo" title="Change logo"
+              className="group relative max-w-full" onClick={chooseLogo}>
+              {logoImage}
+              <span className="absolute bottom-0 right-0 rounded-full bg-white p-1.5 text-gray-800 shadow ring-1 ring-black/10 group-hover:bg-gray-100">
+                <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+              </span>
+            </button>
           ) : (
-            <span style={{ fontFamily: "var(--site-heading-font)" }}>{sharedText('metadata.title', brand)}</span>
+            <Link to="/" className="flex max-w-full items-center gap-2 font-semibold text-lg break-words" onClick={() => setOpen(false)}>
+              {logoImage || (previewSnapshot && header.hasLogo ? <span className="inline-flex h-14 items-center rounded border border-dashed px-4 text-sm">Logo placeholder</span> : (
+                <span style={{ fontFamily: "var(--site-heading-font)" }}>{sharedText('metadata.title', brand)}</span>
+              ))}
+            </Link>
           )}
-        </Link>
-        {previewSnapshot && (
-          <button type="button" className="rounded border bg-white px-3 py-1 text-xs text-gray-800"
-            onClick={() => window.parent.postMessage({
-              type: "popcorn-preview-action", action: "select-image", elementId: "logo",
-            }, "*")}
-          >
-            {header.logoUrl ? "Change logo" : "Choose logo"}
-          </button>
-        )}
+          {previewSnapshot && !logo && (
+            <button type="button" className="rounded border border-dashed bg-white px-3 py-2 text-xs text-gray-800"
+              onClick={chooseLogo}>
+              Choose logo
+            </button>
+          )}
         </div>
 
         {navigation.length > 0 ? (
